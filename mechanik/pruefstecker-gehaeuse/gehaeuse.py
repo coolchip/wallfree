@@ -41,15 +41,18 @@ LOECHER = [(x, y) for x in (LOCH_X, PLATINE_B - LOCH_X)
            for y in (LOCH_Y, PLATINE_L - LOCH_Y)]
 
 # ---------------------------------------------------------------- Bauteile
-# Drehschalter S6 (Lorlin): Gewinde 9,5 mm, 8,5 mm lang, endet 29,9 mm ueber Unterseite Platine
+# Drehschalter S6 (Lorlin Serie CK, Datenblatt): Gewinde M10 x 0,75, 8 mm lang, endet 29,9 mm
+# ueber der Unterseite der Platine (gemessen). Frontplattenausschnitt laut Datenblatt:
+# Loch 10,3 mm, Loch 3,2 mm fuer den Verdrehstift (3,05 mm, 2 mm hoch) 9,5 mm neben der Achse.
 S6_XY = (44.7, 30.0)
-S6_GEWINDE_D = 9.5
+S6_GEWINDE_D = 10.0
 S6_GEWINDE_ENDE = 29.9 - PLATINE_T
-S6_GEWINDE_L = 8.5       # Schulter (Gehaeuseoberkante) = Deckelunterseite
-S6_KOERPER_D = 27.0      # nur fuer das Modell
-S6_STIFT_R = 9.5         # Verdrehstift: Abstand zur Achse (aus Foto)
-S6_STIFT_W = 190.0       # Winkel, 0 = rechts, 90 = hinten (aus Foto)
-S6_STIFT_D = 3.5         # Loch fuer den Stift
+S6_GEWINDE_L = 8.0       # Schulter (Montageflaeche) = Deckelunterseite
+S6_LOCH_D = 10.5         # 10,3 laut Datenblatt, Zugabe fuer den Druck
+S6_KOERPER_D = 26.2      # nur fuer das Modell
+S6_STIFT_R = 9.5         # Verdrehstift: Abstand zur Achse
+S6_STIFT_W = 190.0       # Richtung, 0 = rechts, 90 = hinten (aus Foto)
+S6_STIFT_D = 3.4         # 3,2 laut Datenblatt, Zugabe fuer den Druck
 # Rastungen: 6 Stellungen ueber 180 Grad; Winkel der ersten Stellung und Drehsinn
 S6_START_W = 180.0       # Stellung 1 (offen) links
 S6_SCHRITT_W = -36.0     # negativ = im Uhrzeigersinn (zu bestaetigen)
@@ -229,7 +232,7 @@ def mache_deckel():
     for x, y in TASTER.values():
         loecher.append(zyl(x, y, HUELSE_D_INNEN, INNEN_H - HUELSE_L - 1, INNEN_H))
         loecher.append(zyl(x, y, STOESSEL_D + 0.4, INNEN_H - 1, OBEN + 1))
-    loecher.append(zyl(*S6_XY, S6_GEWINDE_D + 0.5, INNEN_H - 1, OBEN + 1))
+    loecher.append(zyl(*S6_XY, S6_LOCH_D, INNEN_H - 1, OBEN + 1))
     loecher.append(zyl(*polar(S6_XY, S6_STIFT_R, S6_STIFT_W), S6_STIFT_D,
                        INNEN_H - 1, OBEN + 1))
     for x, y in KIPP.values():

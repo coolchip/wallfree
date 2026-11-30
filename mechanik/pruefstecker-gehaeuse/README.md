@@ -2,7 +2,7 @@
 
 Gehäuse für die Platine des [Prüfsteckers](../../docs/pruefstecker.md) (Lochraster 60 × 80 mm,
 1,45 mm), gedacht für den 3D-Druck mit zweifarbiger Beschriftung. Außenmaß
-81,5 × 103 × 30,4 mm.
+81,5 × 103 × 30,9 mm.
 
 ![Vorschau](gehaeuse-vorschau.png)
 
@@ -43,11 +43,13 @@ freecadcmd gehaeuse.py
   Rand) auf vier Bolzen mit Stiften, 4 mm über dem Boden (Lötpunkte bis 2 mm). Säulen im
   Deckel drücken die Ecken nieder; geschraubt wird nur Deckel an Unterteil, mit vier
   Schrauben M3 neben der Platine.
-- **Drehschalter S6:** Der Deckel liegt innen auf der Schulter (Beginn des Gewindes, 8,5 mm
-  unter dessen Ende) auf, die Mutter klemmt ihn von oben; Innenhöhe 19,95 mm über der Platine.
-  Loch 10 mm für das Gewinde 9,5 mm, Loch 3,5 mm für den Verdrehstift. Rastungen 6 über 180°,
+- **Drehschalter S6** (Lorlin Serie CK, Gewinde M10 × 0,75, 8 mm lang): Der Deckel liegt
+  innen auf der Montagefläche (Beginn des Gewindes) auf, Innenhöhe 20,45 mm über der Platine.
+  Zahnscheibe und Mutter kommen oben auf den Deckel. Frontplattenausschnitt nach Datenblatt
+  (Loch 10,3 mm, Loch 3,2 mm für den Verdrehstift 9,5 mm neben der Achse), je 0,2 mm Zugabe
+  für den Druck. Rastungen 6 über 180°,
   Beschriftung aus, 13 A, 20 A, 32 A, 63 A, 47 Ω, im Uhrzeigersinn von links über oben nach
-  rechts. Die Achse ragt 43 mm über das Gewinde hinaus; auf die Schaftlänge des Drehknopfs
+  rechts. Die Achse (6 mm) ragt 43 mm über das Gewinde hinaus; auf die Schaftlänge des Drehknopfs
   kürzen (meist 10 bis 15 mm über dem Gewinde).
 - **Kippschalter S1 bis S3:** frei verdrahtet, in einem Fach hinter der Platine (18 mm), weil
   sie mit den Lötfahnen 15 mm unter den Deckel ragen. Loch 5,2 mm mit Nase (0,3 mm) für die
