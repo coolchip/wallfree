@@ -1,8 +1,8 @@
 # Gehäuse für den Prüfstecker
 
 Gehäuse für die Platine des [Prüfsteckers](../../docs/pruefstecker.md) (Lochraster 60 × 80 mm,
-1,45 mm). Gedacht für den 3D-Druck. **Entwurf:** Die Lagen der Bauteile sind aus einem Foto
-geschätzt (im Skript mit „geschätzt“ markiert) und vor dem Druck nachzumessen.
+1,45 mm), gedacht für den 3D-Druck mit zweifarbiger Beschriftung. Außenmaß
+81,5 × 103 × 30,4 mm.
 
 ![Vorschau](gehaeuse-vorschau.png)
 
@@ -10,9 +10,17 @@ geschätzt (im Skript mit „geschätzt“ markiert) und vor dem Druck nachzumes
 
 | Datei (`.stl` / `.step`) | Teil | Anzahl | Druckorientierung |
 | --- | --- | --- | --- |
-| `gehaeuse-unterteil` | Boden mit Abstandsbolzen | 1 | auf dem Boden |
-| `gehaeuse-deckel` | Deckel mit Bedienteilen und Beschriftung | 1 | Oberseite nach unten |
+| `gehaeuse-unterteil` | Boden mit Bolzen und Schraubsäulen | 1 | auf dem Boden |
+| `gehaeuse-deckel` | Deckel mit Bedienteilen | 1 | Oberseite nach unten |
+| `gehaeuse-deckel-schrift` | Beschriftung, füllt die Vertiefungen im Deckel (0,6 mm) | 1 | mit dem Deckel |
 | `gehaeuse-stoessel` | Stößel für die Taster S4 und S5 | 2 | auf dem Kopf stehend |
+
+**Mehrfarbig** (z. B. Bambu Lab mit AMS): `gehaeuse-deckel.stl` und
+`gehaeuse-deckel-schrift.stl` gemeinsam laden und als ein Objekt mit mehreren Teilen
+übernehmen; beide haben denselben Ursprung. Der Schrift eine zweite Farbe zuweisen. Mit der
+Oberseite nach unten liegt die Schrift in den ersten drei Schichten (0,2 mm), der
+Farbwechsel kostet also wenig. Ohne zweite Farbe nur den Deckel drucken, die Schrift bleibt
+dann vertieft.
 
 Dazu `gehaeuse.FCStd` (alle Teile und ein einfaches Modell der Platine) und `gehaeuse.py`
 (Erzeugung, alle Maße als Parameter oben). Neu erzeugen nach Änderung der Parameter:
@@ -21,21 +29,30 @@ Dazu `gehaeuse.FCStd` (alle Teile und ein einfaches Modell der Platine) und `geh
 freecadcmd gehaeuse.py
 ```
 
-Außenmaß 65 × 85 × 31,9 mm. Der Deckel liegt innen auf der Schulter des Drehschalters
-(Beginn des Gewindes) auf, die Mutter des Drehschalters klemmt ihn von oben.
+## Teileliste
+
+| Anz. | Teil | Verwendung |
+| --- | --- | --- |
+| 4 | Schraube M3 × 10, Flachkopf ISO 7380 oder Zylinderkopf ISO 4762 | von unten durch die Säulen des Unterteils |
+| 4 | Gewindeeinsatz M3 zum Einschmelzen, Bohrung 4,0 mm, bis 8 mm lang | in den Säulen des Deckels |
+| 1 | Drehknopf für die Achse des Drehschalters, höchstens 22 mm Durchmesser | |
 
 ## Aufbau
 
-- **Platine:** liegt auf vier Bolzen 4 mm über dem Boden (Lötpunkte bis 2 mm).
-- **Verschraubung:** 4 × Schraube M2 × 10 (ISO 7380) von unten durch Boden, Bolzen und
-  Platine in Gewindeeinsätze M2 (Bohrung 3,2 mm) in den Säulen des Deckels. Die Platine wird
-  zwischen Bolzen und Säulen geklemmt.
-- **Drehschalter S6:** Loch 10 mm für das Gewinde 9,5 mm, daneben ein Loch für den
-  Verdrehstift. Rastungen 6 über 180°, Beschriftung aus, 13 A, 20 A, 32 A, 63 A, 47 Ω.
-  Die Achse ragt 43 mm über das Gewinde hinaus; für einen Drehknopf bis 22 mm Durchmesser auf
-  die Schaftlänge des Knopfs kürzen (meist 10 bis 15 mm über dem Gewinde).
-- **Kippschalter S1 bis S3:** frei verdrahtet, Loch 5,2 mm mit Nase für die Nut im Gewinde.
-- **Taster S4 und S5:** Stößel in Führungshülsen im Deckel, Kragen verhindert das
+- **Platine:** liegt mit ihren Befestigungslöchern (2,5 mm, für M3 zu klein und zu nah am
+  Rand) auf vier Bolzen mit Stiften, 4 mm über dem Boden (Lötpunkte bis 2 mm). Säulen im
+  Deckel drücken die Ecken nieder; geschraubt wird nur Deckel an Unterteil, mit vier
+  Schrauben M3 neben der Platine.
+- **Drehschalter S6:** Der Deckel liegt innen auf der Schulter (Beginn des Gewindes, 8,5 mm
+  unter dessen Ende) auf, die Mutter klemmt ihn von oben; Innenhöhe 19,95 mm über der Platine.
+  Loch 10 mm für das Gewinde 9,5 mm, Loch 3,5 mm für den Verdrehstift. Rastungen 6 über 180°,
+  Beschriftung aus, 13 A, 20 A, 32 A, 63 A, 47 Ω, im Uhrzeigersinn von links über oben nach
+  rechts. Die Achse ragt 43 mm über das Gewinde hinaus; auf die Schaftlänge des Drehknopfs
+  kürzen (meist 10 bis 15 mm über dem Gewinde).
+- **Kippschalter S1 bis S3:** frei verdrahtet, in einem Fach hinter der Platine (18 mm), weil
+  sie mit den Lötfahnen 15 mm unter den Deckel ragen. Loch 5,2 mm mit Nase (0,3 mm) für die
+  Nut im Gewinde.
+- **Taster S4 und S5:** Stößel in Führungshülsen im Deckel, der Kragen verhindert das
   Herausfallen; in Ruhe 0,2 mm über dem Taster, Überstand 2,5 mm.
-- **Schraubklemme (CP, PE, PP):** Aussparung in der Vorderwand für die Leitungen, darüber
-  Löcher 4,5 mm für den Schraubendreher.
+- **Schraubklemme (CP, PE, PP):** liegt in einer nach oben und vorn offenen Mulde; Leitungen
+  von vorn einführen, Schrauben von oben.
