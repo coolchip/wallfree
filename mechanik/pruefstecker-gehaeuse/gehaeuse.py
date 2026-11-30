@@ -55,12 +55,12 @@ S6_STIFT_W = 190.0       # Richtung, 0 = rechts, 90 = hinten (aus Foto)
 S6_STIFT_D = 3.4         # 3,2 laut Datenblatt, Zugabe fuer den Druck
 # Rastungen: 6 Stellungen ueber 180 Grad; Winkel der ersten Stellung und Drehsinn
 S6_START_W = 180.0       # Stellung 1 (offen) links
-S6_SCHRITT_W = -36.0     # negativ = im Uhrzeigersinn (zu bestaetigen)
+S6_SCHRITT_W = -36.0     # im Uhrzeigersinn; Anschlag gegen den Uhrzeigersinn = offen
 S6_TEXTE = ["aus", "13A", "20A", "32A", "63A", "47Ω"]
 S6_TEXT_R = 13.8         # Innenkante der Texte (Drehknopf hoechstens 22 mm)
 
 # Taster S4/S5 (6 x 6 mm, Hoehe 5,2 mm, gedrueckt 4,9 mm)
-TASTER = {"S5": (13.3, 47.8), "S4": (13.3, 29.9)}   # Zuordnung zu bestaetigen
+TASTER = {"S5": (13.3, 47.8), "S4": (13.3, 29.9)}   # oben S5 (Diode), unten S4 (CP-PE)
 TASTER_TEXT2 = {"S4": "CP-PE", "S5": "Diode"}
 TASTER_H = 5.2
 STOESSEL_LUFT = 0.2      # Stoessel ueber dem Taster in Ruhe
