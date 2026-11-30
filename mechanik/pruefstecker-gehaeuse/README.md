@@ -22,6 +22,10 @@ Oberseite nach unten liegt die Schrift in den ersten drei Schichten (0,2 mm), de
 Farbwechsel kostet also wenig. Ohne zweite Farbe nur den Deckel drucken, die Schrift bleibt
 dann vertieft.
 
+Alle Texte sind 3,5 mm hoch (DejaVu Sans Bold), die Rastungen des Drehschalters sind Punkte
+von 2 mm: Kleinere Schrift (2 bis 2,5 mm) und 0,8 mm breite Striche hafteten in der ersten
+Schicht nicht und blieben an der Düse hängen. Die Klemmentexte stehen deshalb hochkant.
+
 Dazu `gehaeuse.FCStd` (alle Teile und ein einfaches Modell der Platine) und `gehaeuse.py`
 (Erzeugung, alle Maße als Parameter oben). Neu erzeugen nach Änderung der Parameter:
 

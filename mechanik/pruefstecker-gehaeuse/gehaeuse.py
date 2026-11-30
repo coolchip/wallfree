@@ -57,7 +57,7 @@ S6_STIFT_D = 3.4         # 3,2 laut Datenblatt, Zugabe fuer den Druck
 S6_START_W = 180.0       # Stellung 1 (offen) links
 S6_SCHRITT_W = -36.0     # im Uhrzeigersinn; Anschlag gegen den Uhrzeigersinn = offen
 S6_TEXTE = ["aus", "13A", "20A", "32A", "63A", "47Ω"]
-S6_TEXT_R = 13.8         # Innenkante der Texte (Drehknopf hoechstens 22 mm)
+S6_TEXT_R = 16.0        # Innenkante der Texte
 
 # Taster S4/S5 (6 x 6 mm, Hoehe 5,2 mm, gedrueckt 4,9 mm)
 TASTER = {"S5": (13.3, 47.8), "S4": (13.3, 29.9)}   # oben S5 (Diode), unten S4 (CP-PE)
@@ -111,8 +111,11 @@ SENKUNG_T = 3.2          # tief genug auch fuer ISO 4762
 EINSATZ_D = 4.0          # Gewindeeinsatz M3 zum Einschmelzen (z. B. 5,7 mm lang)
 EINSATZ_TIEFE = 8.0
 # Beschriftung
+# Kleinere Schrift und feine Striche haften in der ersten Schicht nicht (Nutzer, P1S mit AMS):
+# alle Texte 3,5 mm, Rastungen als Punkte 2 mm.
 TEXT_H = 3.5
-TEXT_H2 = 2.5
+PUNKT_D = 2.0            # Rastungen des Drehschalters
+PUNKT_R = 12.0           # Abstand zur Achse (Drehknopf hoechstens 22 mm)
 TEXT_TIEFE = 0.6         # drei Schichten zu 0,2 mm
 SCHRIFT = "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf"
 
@@ -143,13 +146,16 @@ def vereinige(formen):
     return formen[0].fuse(formen[1:]) if len(formen) > 1 else formen[0]
 
 
-def text(s, x, y, h, radial=None):
+def text(s, x, y, h, radial=None, drehung=0.0):
     """Text als Koerper OBEN - TEXT_TIEFE .. OBEN + 1, mittig um (x, y).
-    radial = (mitte, r, w): Text ausserhalb des Kreises r um mitte in Richtung w."""
+    radial = (mitte, r, w): Text ausserhalb des Kreises r um mitte in Richtung w.
+    drehung: Winkel des Texts, 90 = von unten nach oben lesen."""
     zeichen = Part.makeWireString(s, os.path.dirname(SCHRIFT) + "/",
                                   os.path.basename(SCHRIFT), h, 0)
     flaechen = [Part.makeFace(w, "Part::FaceMakerBullseye") for w in zeichen if w]
     form = Part.makeCompound(flaechen)
+    if drehung:
+        form.rotate(App.Vector(0, 0, 0), App.Vector(0, 0, 1), drehung)
     bb = form.BoundBox
     if radial:
         mitte, r, w = radial
@@ -192,23 +198,22 @@ def mache_unterteil():
 def beschriftung():
     texte = []
     for name, (x, y) in KIPP.items():
-        texte.append(text(name, x, PLATINE_L - 1.0, TEXT_H))
-        texte.append(text(KIPP_TEXT2[name], x, PLATINE_L - 5.0, TEXT_H2))
+        texte.append(text(name, x, PLATINE_L - 0.5, TEXT_H))
+        texte.append(text(KIPP_TEXT2[name], x, PLATINE_L - 5.5, TEXT_H))
     for name, (x, y) in TASTER.items():
-        texte.append(text(name, x - 9.5, y + 1.6, TEXT_H))
-        texte.append(text(TASTER_TEXT2[name], x - 9.5, y - 2.4, TEXT_H2))
+        texte.append(text(name, x - 10.5, y + 2.5, TEXT_H))
+        texte.append(text(TASTER_TEXT2[name], x - 10.5, y - 2.5, TEXT_H))
+    # Klemme: Raster etwa 5 mm, Texte daher hochkant hinter der Mulde
     breite = (KLEMME_X[1] - KLEMME_X[0]) / 3
     for i, s in enumerate(KLEMME_TEXTE):
         texte.append(text(s, KLEMME_X[0] + (i + 0.5) * breite,
-                          KLEMME_Y[1] + MULDE_LUFT + 2.5, 2.2))
+                          KLEMME_Y[1] + MULDE_LUFT + WAND + 3.8, TEXT_H, drehung=90))
     for i, s in enumerate(S6_TEXTE):
         w = S6_START_W + i * S6_SCHRITT_W
-        texte.append(text(s, 0, 0, TEXT_H2, (S6_XY, S6_TEXT_R, w)))
-        strich = Part.makeBox(1.8, 0.8, TEXT_TIEFE + 1,
-                              App.Vector(11.0, -0.4, OBEN - TEXT_TIEFE))
-        strich.rotate(App.Vector(0, 0, 0), App.Vector(0, 0, 1), w)
-        strich.translate(App.Vector(S6_XY[0], S6_XY[1], 0))
-        texte.append(strich)
+        # seitliche Texte naeher an die Achse, die oberen weiter aussen (Abstand zueinander)
+        r = S6_TEXT_R - 2.0 * math.cos(math.radians(w)) ** 2
+        texte.append(text(s, 0, 0, TEXT_H, (S6_XY, r, w)))
+        texte.append(zyl(*polar(S6_XY, PUNKT_R, w), PUNKT_D, OBEN - TEXT_TIEFE, OBEN + 1))
     w_mitte = S6_START_W + 2.5 * S6_SCHRITT_W + 180
     texte.append(text("S6 PP", *polar(S6_XY, 16.0, w_mitte), TEXT_H))
     return vereinige(texte)
