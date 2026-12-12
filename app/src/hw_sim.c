@@ -56,6 +56,7 @@ static uint32_t opt_dip;
 static uint32_t opt_rotary;
 static uint32_t opt_reset_ms;
 static uint32_t opt_http_port;
+static uint32_t opt_modbus_port;
 static bool opt_image_bad; /* SOLL-BOOT-35 pruefen: Abbild als ungueltig melden */
 
 static void sim_options(void)
@@ -69,6 +70,8 @@ static void sim_options(void)
 		 .descript = "Reset-Taster beim Programmstart so lange halten (5000..9999 Bootloader, 10000 Werksreset)"},
 		{.option = "http-port", .name = "port", .type = 'u', .dest = &opt_http_port,
 		 .descript = "TCP-Port des HTTP-Servers, Default CONFIG_WALLFREE_HTTP_PORT"},
+		{.option = "modbus-port", .name = "port", .type = 'u', .dest = &opt_modbus_port,
+		 .descript = "TCP-Port von Modbus TCP, Default CONFIG_WALLFREE_MODBUS_PORT"},
 		{.is_switch = true, .option = "image-bad", .type = 'b', .dest = &opt_image_bad,
 		 .descript = "Pruefung des eigenen Abbilds schlaegt fehl (SOLL-BOOT-35)"},
 		ARG_TABLE_ENDMARKER,
@@ -84,12 +87,19 @@ static void sim_option_defaults(void)
 	opt_rotary = opt_rotary == UINT32_MAX ? 6 : opt_rotary; /* 32 A */
 	opt_reset_ms = opt_reset_ms == UINT32_MAX ? 0 : opt_reset_ms;
 	opt_http_port = opt_http_port == UINT32_MAX ? CONFIG_WALLFREE_HTTP_PORT : opt_http_port;
+	opt_modbus_port = opt_modbus_port == UINT32_MAX ? CONFIG_WALLFREE_MODBUS_PORT
+							: opt_modbus_port;
 }
 NATIVE_TASK(sim_option_defaults, PRE_BOOT_2, 10);
 
 uint16_t hw_sim_http_port(void)
 {
 	return (uint16_t)opt_http_port;
+}
+
+uint16_t hw_sim_modbus_port(void)
+{
+	return (uint16_t)opt_modbus_port;
 }
 
 /* ------------------------------------------------ Modellzustand */

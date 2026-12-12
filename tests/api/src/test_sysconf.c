@@ -48,7 +48,7 @@ ZTEST(api_sysconf, test_defaults_and_json)
 			       "\"mqtt_user\":\"\",\"mqtt_password\":null,\"mqtt_prefix\":\"\","
 			       "\"mqtt_interval\":1,\"mqtt_commands\":false,\"mqtt_discovery\":true,"
 			       "\"ntp_enable\":true,"
-			       "\"ntp_server\":\"\",\"mcu_temp_offset\":0}");
+			       "\"ntp_server\":\"\",\"mcu_temp_offset\":0,\"modbus_enable\":false}");
 	zassert_is_null(wf_sys_check(&c));
 	for (size_t i = 0; i < wf_sys_count(); i++) {
 		const struct wf_syspar *p = wf_sys_at(i);
@@ -170,6 +170,10 @@ ZTEST(api_sysconf, test_live_and_repair)
 	zassert_str_equal(a.mqtt_password, "pw");
 	zassert_str_equal(a.mqtt_prefix, "x/y");
 	zassert_str_equal(a.hostname, "", "Netzwerte erst nach Neustart");
+	zassert_false(a.modbus_enable, "Modbus TCP ab Werk aus (F41)");
+	zassert_is_null(set("modbus_enable", N(1)));
+	wf_sys_take_live(&a, &c);
+	zassert_true(a.modbus_enable, "Modbus TCP wirkt sofort");
 
 	wf_sysconf_defaults(&a);
 	zassert_is_null(wf_sys_repair(&a));
@@ -230,7 +234,7 @@ ZTEST(api_sysconf, test_temp_offset)
 
 	wf_jb_init(&b, out, sizeof(out));
 	wf_sys_json(&c, &b);
-	zassert_not_null(strstr(out, "\"mcu_temp_offset\":-37}"), "%s", out);
+	zassert_not_null(strstr(out, "\"mcu_temp_offset\":-37,"), "%s", out);
 
 	zassert_equal(wf_sys_encode(&c, p, buf), 4);
 	zassert_mem_equal(buf, "\xff\xff\xff\xdb", 4, "Zweierkomplement");

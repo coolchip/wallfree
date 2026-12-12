@@ -18,12 +18,17 @@ genaue Festlegung jedes Punkts steht in der [Soll-Spezifikation](soll-spezifikat
   (Einstellungen → Laden, Expertenansicht). Ab Werk steht sie auf 3 (Dauersignal wie bei
   Phoenix). Die Einstellungen der Originalfirmware lassen sich übernehmen
   ([Rückweg und Übernahme](#rückweg-und-übernahme)).
-- **Weboberfläche, API und Zugang sind neu.** Die Oberfläche und die Modbus-TCP-Schnittstelle
-  der Originalfirmware gibt es nicht mehr. evcc wird über die Vorlage `tinkerforge-warp-ws`
-  angebunden. Ab Werk gilt der Zugang `admin` / `wallfree`, der beim ersten Aufruf geändert
+- **Weboberfläche, API und Zugang sind neu.** Die Oberfläche der Originalfirmware gibt es
+  nicht mehr. evcc wird über die Vorlage `tinkerforge-warp-ws` angebunden.
+- **Modbus TCP ist ab Werk aus** und lässt sich unter Einstellungen → Modbus einschalten. Die
+  Registeradressen entsprechen der wallbe Eco 2.0 (Port 502). Abweichungen: Über Modbus
+  lassen sich nur Freigabe, Ladestrom, Verfügbarkeit, Pause, Verriegeln und die
+  Register-Ausgänge schreiben, keine Einstellungen, kein Neustart und kein Werksreset, weil
+  Modbus keine Anmeldung kennt. Jede Unit-ID wird beantwortet. Felder für OCPP, RFID und den
+  Summer lesen 0. Ab Werk gilt der Zugang `admin` / `wallfree`, der beim ersten Aufruf geändert
   werden muss.
 - **Nicht enthalten:** RFID (als spätere Erweiterung vorgemerkt), OCPP, Mobilfunk, Lastmanagement mehrerer Ladestationen (das kann
-  evcc), Modbus TCP.
+  evcc).
 
 ## Schutzfunktionen
 

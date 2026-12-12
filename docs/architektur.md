@@ -20,8 +20,11 @@ der [Soll-Spezifikation](soll-spezifikation.md), der Umsetzungsstand in
 - Shell nur über die Konsole der angemeldeten Weboberfläche, kein Telnet auf der Steuerung (Nutzer 2026-10-28):
   kein offener Port ohne Anmeldung; als Notweg zum Aufspielen dient der Reset-Taster (SOLL-BOOT-22).
 - **OCPP perspektivisch** als allgemeine Implementierung, nicht aus der wallbe-Firmware
-  abgeleitet. **TLS vorerst nicht. Modbus TCP entfällt**; die evcc-Vorlage für die
-  Phoenix-Steuerung (Modbus TCP) wird wegen früherer Probleme bewusst nicht genutzt.
+  abgeleitet. **TLS vorerst nicht.** evcc nutzt WARP; die evcc-Vorlage für die
+  Phoenix-Steuerung (Modbus TCP) wird wegen früherer Probleme bewusst nicht empfohlen.
+- **Modbus TCP wie wallbe als Zusatz, ab Werk aus** (Nutzer 2026-12-12, F41, revidiert
+  „Modbus TCP entfällt“): für Umrüster, deren Energiemanager die Wallbox bisher über Modbus
+  angesprochen hat; nur Steuerwerte schreibbar, weil Modbus keine Anmeldung kennt.
 - **Energiezähler über Modbus RTU nur zur Anzeige** (Nutzer 2026-10-21, F28): Messwerte für
   Weboberfläche und evcc; die Steuerung arbeitet ohne Zähler vollständig.
 - **MQTT-Client** (Nutzer 2026-10-21, F30): Zustände als WARP-JSON an einen Broker, Ladestrom

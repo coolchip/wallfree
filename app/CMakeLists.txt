@@ -33,6 +33,7 @@ target_sources(app PRIVATE
   src/sysinfo.c
   src/meter_task.c
   src/mqtt_task.c
+  src/modbus_task.c
   src/history_task.c
   src/timesync.c
   src/resolve.c

@@ -33,6 +33,8 @@ static const struct wf_syspar pars[] = {
 	 "Zeitserver (Name oder IPv4, optional :Port), leer = vom Router per DHCP, sonst pool.ntp.org"},
 	{"mcu_temp_offset", 3032, WF_SYS_CODE,
 	 "Abgleich der Prozessortemperatur in 0,1 °C (-450..450), wird zur Messung addiert"},
+	{"modbus_enable", 3033, WF_SYS_BOOL,
+	 "Modbus TCP einschalten (wie wallbe/Compleo, Port 502, ohne Anmeldung)"},
 };
 #define N_PARS (sizeof(pars) / sizeof(pars[0]))
 
@@ -356,7 +358,8 @@ static bool *bool_field(struct wf_sysconf *c, uint16_t id)
 {
 	return id == 3010 ? &c->dhcp
 		: id == 3020 ? &c->mqtt_enable : id == 3028 ? &c->ntp_enable
-		: id == 3030 ? &c->mqtt_discovery : &c->mqtt_commands;
+		: id == 3030 ? &c->mqtt_discovery : id == 3033 ? &c->modbus_enable
+		: &c->mqtt_commands;
 }
 
 const char *wf_sys_set(struct wf_sysconf *c, const struct wf_syspar *p, const struct wf_jval *v)
@@ -468,6 +471,7 @@ void wf_sys_take_live(struct wf_sysconf *dst, const struct wf_sysconf *src)
 	dst->mqtt_discovery = src->mqtt_discovery;
 	memcpy(dst->ntp_server, src->ntp_server, sizeof(dst->ntp_server));
 	dst->mcu_temp_offset = src->mcu_temp_offset;
+	dst->modbus_enable = src->modbus_enable;
 }
 
 void wf_sys_json(const struct wf_sysconf *c, struct wf_jbuf *b)

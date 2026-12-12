@@ -9,4 +9,12 @@ config WALLFREE_HTTP_PORT
 	  Auf der Steuerung 80. In der PC-Simulation (native_sim, Host-Sockets)
 	  8081 (mit --http-port aenderbar), weil Ports unter 1024 dort Root-Rechte braeuchten.
 
+config WALLFREE_MODBUS_PORT
+	int "TCP-Port von Modbus TCP"
+	default 5020 if ARCH_POSIX
+	default 502
+	help
+	  Auf der Steuerung 502 wie im Original. In der PC-Simulation 5020 (mit --modbus-port
+	  aenderbar), weil Ports unter 1024 dort Root-Rechte braeuchten.
+
 source "Kconfig.zephyr"

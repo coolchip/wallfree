@@ -231,6 +231,8 @@ void hw_protect_diag(struct hw_protect_diag *d);
 #if defined(CONFIG_ARCH_POSIX)
 /** PC-Simulation: HTTP-Port aus der Kommandozeile (--http-port). */
 uint16_t hw_sim_http_port(void);
+/** PC-Simulation: Modbus-TCP-Port aus der Kommandozeile (--modbus-port). */
+uint16_t hw_sim_modbus_port(void);
 /** PC-Simulation: Netzverbindung laut Modell ("sim link"). */
 bool hw_sim_link(void);
 #endif

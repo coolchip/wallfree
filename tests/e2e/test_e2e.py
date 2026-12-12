@@ -1258,10 +1258,6 @@ class T9WieSteuerung(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
 
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
-
-
 class FakeNtp(threading.Thread):
     """Minimaler SNTP-Server (RFC 4330) auf 127.0.0.1, antwortet mit fester Uhrzeit."""
 
@@ -1609,3 +1605,141 @@ class T8StufeC(SimCase):
         self.wait_stat("duty", "266", 3)  # Drehschalter 16 A begrenzt
         self.abstecken()
         self.assertEqual(self.sim.state(self.auth)["iec61851_state"], 0)
+
+
+class ModbusClient:
+    """Minimaler Modbus-TCP-Client (Unit 255) fuer T10Modbus."""
+
+    def __init__(self, port, timeout=3):
+        self.s = socket.create_connection(("127.0.0.1", port), timeout=timeout)
+        self.tid = 0
+
+    def close(self):
+        self.s.close()
+
+    def call(self, pdu):
+        self.tid = (self.tid + 1) & 0xFFFF
+        self.s.sendall(struct.pack(">HHHB", self.tid, 0, len(pdu) + 1, 255) + pdu)
+        head = b""
+        while len(head) < 7:
+            c = self.s.recv(7 - len(head))
+            if not c:
+                raise ConnectionError("getrennt")
+            head += c
+        tid, proto, n, unit = struct.unpack(">HHHB", head)
+        body = b""
+        while len(body) < n - 1:
+            body += self.s.recv(n - 1 - len(body))
+        assert tid == self.tid and proto == 0 and unit == 255, (tid, proto, unit)
+        if body[0] & 0x80:
+            raise ValueError(f"Ausnahme {body[1]}")
+        return body
+
+    def regs(self, addr, n=1, fc=3):
+        b = self.call(struct.pack(">BHH", fc, addr, n))
+        return list(struct.unpack(f">{n}H", b[2:2 + 2 * n]))
+
+    def bit(self, addr, fc=1):
+        return bool(self.call(struct.pack(">BHH", fc, addr, 1))[2] & 1)
+
+    def coil(self, addr, on):
+        self.call(struct.pack(">BHH", 5, addr, 0xFF00 if on else 0))
+
+    def write(self, addr, value):
+        self.call(struct.pack(">BHH", 6, addr, value))
+
+
+class T10Modbus(SimCase):
+    """Modbus TCP wie wallbe/Compleo (Soll-Spezifikation 12.8, F41) mit dem Ablauf der
+    evcc-Vorlage wallbe (Lesen 100/528, Coil 400, Register 528)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mb_port = free_port()
+        cls.extra_args = (f"--modbus-port={cls.mb_port}", "--rotary=4")  # 16 A
+        super().setUpClass()
+
+    def stat(self):
+        return dict(re.findall(r"(\w+)=(\w+)", self.shell("sim status")))
+
+    def wait_stat(self, key, value, timeout=10):
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < timeout:
+            st = self.stat()
+            if st.get(key) == value:
+                return st
+            time.sleep(0.1)
+        raise AssertionError(f"{key}={value} nicht erreicht, zuletzt {st}")
+
+    def enable(self, on):
+        r = self.sim.request("POST", "/system/config", {"modbus_enable": on}, auth=self.auth)
+        self.assertEqual(r.status, 200, r)
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < 5:
+            if self.sim.port_open(self.mb_port) == on:
+                return
+            time.sleep(0.1)
+        raise AssertionError(f"Port {self.mb_port} nicht {'offen' if on else 'zu'}")
+
+    def test_01_ab_werk_aus(self):
+        T10Modbus.auth = self.set_credentials()
+        self.shell("sim cable 32")
+        self.assertFalse(self.sim.get_json("/system/config", self.auth)["active"]["modbus_enable"])
+        time.sleep(1.5)
+        self.assertFalse(self.sim.port_open(self.mb_port))
+
+    def test_02_evcc_ablauf(self):
+        self.enable(True)
+        mb = ModbusClient(self.mb_port)
+        try:
+            self.assertEqual(mb.regs(100, fc=4), [ord("A")])
+            self.assertEqual(mb.regs(528), [160], "Drehschalter x 10")
+            self.assertTrue(mb.bit(400))
+            self.shell("sim car C")
+            self.wait_stat("contactor", "1", 15)
+            self.assertEqual(mb.regs(100, fc=4), [ord("C")])
+            mb.write(528, 100)
+            self.wait_stat("duty", "166", 3)
+            self.assertEqual(self.sim.get_json("/evse/external_current", self.auth)["current"],
+                             10000, "derselbe Slot wie WARP")
+            mb.coil(400, False)
+            self.wait_stat("duty", "1000", 3)
+            self.assertFalse(mb.bit(400))
+            # letzter Schreiber gewinnt: HTTP gibt wieder frei
+            r = self.sim.request("POST", "/evse/external_current", {"current": 13000},
+                                 auth=self.auth)
+            self.assertEqual(r.status, 200, r)
+            self.assertTrue(mb.bit(400))
+            self.assertEqual(mb.regs(528), [130])
+            with self.assertRaisesRegex(ValueError, "Ausnahme 2"):
+                mb.write(390, 0)
+            out = self.shell("modbus")
+            self.assertIn("Port offen, 1 Verbindung", out)
+            self.assertRegex(out, r"Ausnahmen [1-9]")
+            self.shell("sim car A")
+        finally:
+            mb.close()
+
+    def test_03_zwei_verbindungen(self):
+        a, b = ModbusClient(self.mb_port), ModbusClient(self.mb_port)
+        try:
+            self.assertEqual(a.regs(100, fc=4), b.regs(100, fc=4))
+            c = ModbusClient(self.mb_port)
+            with self.assertRaises((ConnectionError, OSError)):
+                c.regs(100, fc=4)  # dritte wird geschlossen
+            c.close()
+        finally:
+            a.close()
+            b.close()
+
+    def test_04_abschalten(self):
+        mb = ModbusClient(self.mb_port)
+        mb.regs(100, fc=4)
+        self.enable(False)
+        with self.assertRaises((ConnectionError, OSError)):
+            mb.regs(100, fc=4)
+        mb.close()
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

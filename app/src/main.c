@@ -11,6 +11,7 @@
 #include "http_api.h"
 #include "hw.h"
 #include "meter_task.h"
+#include "modbus_task.h"
 #include "mqtt_task.h"
 #include "netcfg.h"
 #include "storage.h"
@@ -182,6 +183,11 @@ int main(void)
 	netcfg_get(&sys, NULL);
 	meter_task_start(&sys); /* SOLL-MTR-01: ohne Zaehler nichts */
 	mqtt_task_start();      /* SOLL-MQTT-01: ohne mqtt_enable keine Verbindung */
+#if defined(CONFIG_ARCH_POSIX)
+	modbus_task_start(hw_sim_modbus_port()); /* SOLL-MB-01: ohne modbus_enable kein Port */
+#else
+	modbus_task_start(CONFIG_WALLFREE_MODBUS_PORT);
+#endif
 	history_task_start();   /* SOLL-API-33 */
 	timesync_start();       /* SOLL-TIME-01: ohne Zeitserver nichts */
 	return r;

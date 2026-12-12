@@ -16,6 +16,7 @@
 #include "hw.h"
 #include "log_ring.h"
 #include "meter_task.h"
+#include "modbus_task.h"
 #include "mqtt_task.h"
 #include "netcfg.h"
 #include "storage.h"
@@ -578,6 +579,22 @@ static int cmd_mqtt(const struct shell *sh, size_t argc, char **argv)
 	return 0;
 }
 
+/* ------------------------------------------------ Modbus TCP (SOLL-MB-23) */
+
+static int cmd_modbus(const struct shell *sh, size_t argc, char **argv)
+{
+	ARG_UNUSED(argc);
+	ARG_UNUSED(argv);
+	struct modbus_status s;
+
+	modbus_task_status(&s);
+	shell_print(sh, "Modbus   %s, %u Verbindung(en)", s.listening ? "Port offen" : "aus",
+		    s.clients);
+	shell_print(sh, "Anfragen %u, Schreiben %u, Ausnahmen %u, getrennt %u, abgewiesen %u",
+		    s.requests, s.writes, s.exceptions, s.disconnects, s.rejected);
+	return 0;
+}
+
 /* ------------------------------------------------ Systemparameter */
 
 static int cmd_sys_list(const struct shell *sh, size_t argc, char **argv)
@@ -733,6 +750,7 @@ SHELL_CMD_ARG_REGISTER(nvm, NULL, "Zustand des Parameterspeichers", cmd_nvm, 1, 
 SHELL_CMD_ARG_REGISTER(meter, NULL, "Energiezaehler: Messwerte und Fehlerzaehler", cmd_meter,
 		       1, 0);
 SHELL_CMD_ARG_REGISTER(mqtt, NULL, "MQTT: Verbindung und Zaehler", cmd_mqtt, 1, 0);
+SHELL_CMD_ARG_REGISTER(modbus, NULL, "Modbus TCP: Port und Zaehler", cmd_modbus, 1, 0);
 SHELL_CMD_ARG_REGISTER(threads, NULL, "Threads mit Prioritaet und Stack-Auslastung",
 		       cmd_threads, 1, 0);
 SHELL_CMD_ARG_REGISTER(uptime, NULL, "Laufzeit seit dem Start", cmd_uptime, 1, 0);

@@ -206,7 +206,7 @@ oder Stromausfall leer.
 ![Verbindungen](bilder/status-verbindungen.png)
 
 Zustand der Verbindungen der Steuerung; eingestellt werden sie unter Einstellungen
-([7.2](#72-netzwerk) bis [7.4](#74-zähler)).
+([7.2](#72-netzwerk) bis [7.5](#75-zähler)).
 
 | Zeile | Inhalt |
 | --- | --- |
@@ -287,7 +287,7 @@ Nur mit eingerichtetem Energiezähler: Typ und Zustand des Zählers, Alter des l
 Messwertsatzes, alle Messwerte (Spannungen, Ströme, Leistungen, Frequenz, Energie) und die
 Zähler der Abfragen (Anfragen, Antworten, Zeitüberschreitungen, gestörte Antworten,
 Ausnahmen, unplausible Werte). Steigen Zeitüberschreitungen oder gestörte Antworten
-laufend, prüfen Sie Verdrahtung, Adresse und Übertragungsparameter ([7.4](#74-zähler)).
+laufend, prüfen Sie Verdrahtung, Adresse und Übertragungsparameter ([7.5](#75-zähler)).
 „ungültig“ bedeutet: Der Wert fehlt oder ist veraltet. Er wird bewusst nicht als 0
 angezeigt.
 
@@ -324,7 +324,7 @@ Innere Zustände der Ladesteuerung, vor allem für die Fehlersuche. Die Werte si
 
 ## 7 Einstellungen
 
-Die Einstellungen sind in die Reiter **Laden**, **Netzwerk**, **MQTT**, **Zähler** und
+Die Einstellungen sind in die Reiter **Laden**, **Netzwerk**, **MQTT**, **Modbus**, **Zähler** und
 **Anmeldedaten** gegliedert. Den Reiter Laden gibt es nur in der Expertenansicht.
 
 #### Allgemein
@@ -333,8 +333,8 @@ Die Einstellungen sind in die Reiter **Laden**, **Netzwerk**, **MQTT**, **Zähle
   (wie in dieser Anleitung in `Schreibmaschinenschrift`).
 - Ungültige Werte werden mit einer Meldung abgelehnt und nicht übernommen.
 - Einstellungen in den Reitern Netzwerk und Zähler wirken erst nach einem **Neustart**. Die
-  Seite weist darauf hin und bietet **Jetzt neu starten** an. MQTT-Einstellungen wirken
-  sofort.
+  Seite weist darauf hin und bietet **Jetzt neu starten** an. MQTT- und Modbus-Einstellungen
+  wirken sofort.
 
 ### 7.1 Laden
 
@@ -467,7 +467,26 @@ Ein fehlender Broker beeinträchtigt das Laden nicht.
 | Home Assistant: Wallbox automatisch als Gerät anlegen (`mqtt_discovery`) | an | Die Steuerung meldet sich bei Home Assistant selbst an (MQTT Discovery): Dort erscheint das Gerät „Wallfree“ mit Zustand, Fahrzeug angeschlossen, Lädt, Fehler, erlaubtem Strom und Vorgabe, mit Zähler auch Leistung und Energie, mit „Befehle annehmen“ zusätzlich ein Feld für den Ladestrom. In Home Assistant ist nur die MQTT-Integration mit demselben Broker nötig. Ohne Home Assistant hat die Einstellung keine Wirkung. |
 | Befehle annehmen (`mqtt_commands`) | aus | Ein = die Steuerung nimmt den Ladestrom über das Topic `<Präfix>/evse/external_current_update` an (Wert in mA). **Jeder mit Schreibrecht am Broker kann dann den Ladestrom vorgeben.** Nur einschalten, wenn der Broker abgesichert ist. Gespeicherte (retained) Befehle werden ignoriert. |
 
-### 7.4 Zähler
+### 7.4 Modbus
+
+Zusätzlich zur WARP-Schnittstelle, über die evcc mit der Vorlage `tinkerforge-warp-ws`
+arbeitet, kann die Steuerung Modbus TCP sprechen wie die Ladestationen von wallbe bzw.
+Compleo. Das brauchen Sie nur, wenn Sie die Wallbox wie vorher über Modbus ansprechen
+möchten, z. B. mit der evcc-Vorlage `wallbe`, mit Home Assistant oder ioBroker über eine
+Modbus-Verbindung. Die Registeradressen entsprechen denen der wallbe Eco 2.0 (Port 502).
+
+| Parameter | Werk | Beschreibung |
+| --- | --- | --- |
+| Modbus TCP einschalten (`modbus_enable`) | aus | Öffnet Port 502. Die Seite fragt vor dem Einschalten nach. **Modbus TCP kennt keine Anmeldung: Jedes Gerät im Netz kann dann Ladestrom, Freigabe und Verriegelung steuern.** Nur in einem vertrauenswürdigen Netz einschalten. |
+
+Über Modbus lassen sich Zustände, Fehler, Ein- und Ausgänge, Zählerwerte und Einstellungen
+lesen. Schreiben lassen sich nur Freigabe, Ladestrom und andere Steuerwerte, keine
+Einstellungen. Freigabe und Ladestrom über Modbus und die Vorgabe über die Weboberfläche,
+evcc oder MQTT sind dieselbe Vorgabe: Es gilt, wer zuletzt geschrieben hat. Bricht die
+Modbus-Verbindung ab, bleibt die zuletzt geschriebene Vorgabe stehen. Es sind höchstens
+zwei Verbindungen gleichzeitig möglich.
+
+### 7.5 Zähler
 
 ![Einstellungen › Zähler](bilder/einstellungen-zaehler.png)
 
@@ -487,7 +506,7 @@ Verbindung zeigt [Status › Verbindungen](#62-verbindungen). Änderungen wirken
 Zeigt der Zustand nach dem Neustart dauerhaft „gestört“, stimmen meist Adresse, Baudrate
 oder Rahmenformat nicht mit dem Zähler überein, oder die Leitungen A/B sind vertauscht.
 
-### 7.5 Anmeldedaten
+### 7.6 Anmeldedaten
 
 ![Einstellungen › Anmeldedaten](bilder/einstellungen-zugang.png)
 
@@ -588,7 +607,7 @@ Ist die Weboberfläche nicht erreichbar, führt der Reset-Taster zum Bootloader
 | Anmeldung wird immer wieder abgefragt | Falsche Zugangsdaten. Der Browser schickt nach einer Änderung manchmal noch die alten: neuen Tab oder privates Fenster öffnen. |
 | „zu viele Fehlversuche“ | Sperre nach falschen Anmeldungen ([Abschnitt 3](#3-erste-anmeldung)). Warten (höchstens 5 Minuten) und dann richtig anmelden. Auch Programme mit veralteten Zugangsdaten (z. B. ein Energiemanagement) lösen die Sperre aus; dort die Zugangsdaten anpassen. |
 | Fahrzeug lädt nicht | Übersicht: Statusleiste, Auswahl unter dem Ring (steht sie auf „Aus“?) und Zeile unter dem Ring („Laden gesperrt“) prüfen; Status › Fehler. Bei „Wartet auf Freigabe“ fehlt die Freigabe ([10.4](#104-freigabe-und-verfügbarkeit)). |
-| Zähler „gestört“ | [7.4](#74-zähler) |
+| Zähler „gestört“ | [7.5](#75-zähler) |
 | Firmware-Update fehlgeschlagen | Unter System steht „Letztes Update: fehlgeschlagen“; es läuft die bisherige Firmware. Update wiederholen, vorher evcc und andere Abfragen anhalten. Steht die Steuerung danach im Update-Betrieb (alle LEDs der Steuerung an oder blinkend, Weboberfläche nicht erreichbar), alle Abfragen der Wallbox anhalten, die Seite des Bootloaders unter der bisherigen Adresse oder unter 192.168.0.8 öffnen und die Datei dort hochladen ([8.1](#81-firmware-update); Schritt für Schritt: [Rettungsweg](../umruesten.md#5-rettungsweg-steuerung-wartet-im-bootloader)). |
 | Passwort vergessen / Steuerung unerreichbar | **Werksreset:** Reset-Taster der Steuerung gedrückt halten. Die Power-LED bleibt zunächst etwa 5 Sekunden dunkel, blinkt dann 5 Sekunden langsam und danach 5 Sekunden schnell; erst wenn sie **dauerhaft leuchtet** (insgesamt etwa 15 Sekunden), loslassen (geht auch beim Einschalten). Alle Einstellungen und die Zugangsdaten sind danach im Werkszustand (`admin` / `wallfree`, Netzwerk per DHCP). Kurzes Drücken startet die Steuerung nur neu. |
 | Weboberfläche nicht erreichbar, Update nötig | **Notweg zum Bootloader:** Reset-Taster gedrückt halten, bis die Power-LED nach dem langsamen Blinken **schnell blinkt** (nach etwa 10 Sekunden), dann loslassen. Der Bootloader wartet danach unter **192.168.0.8** auf eine Firmware-Datei (PC dazu im Netz 192.168.0.x); dort die Datei hochladen ([8.1](#81-firmware-update)). Kommt keine Datei, startet nach einigen Minuten wieder die bisherige Firmware. Die Einstellungen bleiben erhalten. |

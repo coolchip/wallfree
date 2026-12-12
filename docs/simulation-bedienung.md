@@ -9,7 +9,7 @@ nicht abbildet: [Test und Simulation](test-und-simulation.md#abweichungen-der-si
 ## Starten
 
 ```sh
-scripts/sim-run.sh [--build] [--dip=<maske>] [--rotary=<pos>] [--http-port=<port>] [--reset-button=<ms>]
+scripts/sim-run.sh [--build] [--dip=<maske>] [--rotary=<pos>] [--http-port=<port>] [--modbus-port=<port>] [--reset-button=<ms>]
 ```
 
 | Option | Bedeutung | Default |
@@ -18,6 +18,7 @@ scripts/sim-run.sh [--build] [--dip=<maske>] [--rotary=<pos>] [--http-port=<port
 | `--dip=<maske>` | DIP-Schalter D1..D10 als Bitmaske, Bit 0 = D1 (Beispiele unten) | 0 (alle aus) |
 | `--rotary=<pos>` | Drehschalter 0..15 (0 = 5 %, 1..9 = 6/10/13/16/20/32/63/70/80 A, 10..15 = Fehler) | 6 (32 A) |
 | `--http-port=<port>` | Port für Weboberfläche und API | 8081 |
+| `--modbus-port=<port>` | Port für Modbus TCP (nur offen mit `modbus_enable`; auf der Steuerung 502) | 5020 |
 | `--reset-button=<ms>` | Reset-Taster beim Programmstart so lange halten: 5000..9999 = Übergabe an den Bootloader, ab 10000 = Werksreset; gilt nicht für Neustarts der Firmware | 0 |
 
 DIP und Drehschalter gelten wie auf der Steuerung nur beim Start. Häufige DIP-Masken:

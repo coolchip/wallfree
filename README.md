@@ -121,6 +121,9 @@ können Menschen gefährden. Software-Tests belegen keine elektrische Sicherheit
   (HTTP und WebSocket) mit Benutzer und Passwort (Digest).
 - MQTT mit Zuständen, Ereignissen und optionaler Stromvorgabe; Home-Assistant-Erkennung
   (Gerät mit Sensoren und Ladestrom-Feld legt sich selbst an); Broker per Name oder Adresse.
+- Modbus TCP wie bei wallbe/Compleo (ab Werk aus, ohne Anmeldung): Registertabelle der
+  wallbe Eco 2.0 für die evcc-Vorlage `wallbe`, Home Assistant oder ioBroker; schreibbar nur
+  Freigabe, Ladestrom und Steuerwerte.
 - Energiezähler über RS-485/Modbus RTU zur Anzeige und für evcc: ABB B23, Eastron SDM630,
   Eastron SDM72D-M (beide Versionen). Nicht für Schutzfunktionen.
 - Uhrzeit per Zeitserver (SNTP).
@@ -130,7 +133,7 @@ können Menschen gefährden. Software-Tests belegen keine elektrische Sicherheit
 - Übersicht mit Zustand, Ladestrom und Vorgabe-Tasten, letzten Ereignissen.
 - Status: Verlauf über 48 h, Zustand von Netzwerk, Uhrzeit, MQTT und Zähler, Fehler mit
   Rücksetzbedingung, Ereignisprotokoll (übersteht Neustarts, mit Fehlversuchen bei der Anmeldung).
-- Einstellungen für Netzwerk, MQTT, Zähler und Anmeldedaten.
+- Einstellungen für Netzwerk, MQTT, Modbus, Zähler und Anmeldedaten.
 - Expertenansicht (je Browser einschaltbar): Parameter der Ladelogik mit Bereich,
   Werkseinstellung und Erklärung, Ladestromgrenzen, Zählerwerte, innere Zustände der
   Ladelogik, CP-Oszilloskop.
@@ -149,7 +152,7 @@ können Menschen gefährden. Software-Tests belegen keine elektrische Sicherheit
 - Kompletter Simulator auf dem PC: die ganze Firmware mit nachgebildeter Hardware, Fahrzeug,
   Zähler und Bootloader, Weboberfläche und evcc wie an der echten Steuerung.
 
-**Nicht enthalten:** OCPP, RFID (als Erweiterung vorgemerkt), Modbus TCP, Mobilfunk, Lastmanagement mehrerer Boxen (kann
+**Nicht enthalten:** OCPP, RFID (als Erweiterung vorgemerkt), Mobilfunk, Lastmanagement mehrerer Boxen (kann
 evcc), HTTPS.
 
 ## Inhalt

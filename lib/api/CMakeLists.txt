@@ -15,5 +15,6 @@ zephyr_library_sources(
   ntp.c
   ha.c
   flashread.c
+  modbus.c
 )
 zephyr_library_sources_ifdef(CONFIG_WALLFREE_METER meter_json.c)

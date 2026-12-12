@@ -7,8 +7,8 @@ Steuerung läuft). Sie belegen nichts über die reale Hardware (Pegel, Zeiten, I
 
 | Ebene | Umfang | Stand |
 | --- | --- | --- |
-| PC-Tests (ztest) | Ladelogik, Parameterspeicher, API-Bausteine, Energiezähler, MQTT ohne Netz | 249 Tests in sechs Testprogrammen, alle bestanden; Abdeckung `lib/` zuletzt (vor dem Zähler) 96 % Zeilen, 88 % Verzweigungen (nicht abgedeckt sind vor allem Lesefehler des Flashs) |
-| Ende-zu-Ende | ganze Anwendung als `native_sim`-Programm gegen HTTP, Digest, WebSocket, Shell, Neustarts, simulierten Zähler, lokalen MQTT-Broker | 74 Tests, alle bestanden (2026-11-14), ca. 580 s (T5Mqtt gelegentlich wegen eines Simulationsfehlers, Fallstricke) |
+| PC-Tests (ztest) | Ladelogik, Parameterspeicher, API-Bausteine, Energiezähler, MQTT und Modbus TCP ohne Netz | 259 Tests in sechs Testprogrammen, alle bestanden; Abdeckung `lib/` zuletzt (vor dem Zähler) 96 % Zeilen, 88 % Verzweigungen (nicht abgedeckt sind vor allem Lesefehler des Flashs) |
+| Ende-zu-Ende | ganze Anwendung als `native_sim`-Programm gegen HTTP, Digest, WebSocket, Shell, Neustarts, simulierten Zähler, lokalen MQTT-Broker, Modbus-TCP-Client | 78 Tests, alle bestanden (2026-12-12), ca. 590 s (T5Mqtt gelegentlich wegen eines Simulationsfehlers, Fallstricke) |
 | Browser-Durchlauf | Weboberfläche in headless Chrome gegen die Simulation | ohne Zähler 40 Prüfungen bestanden (2026-11-14); mit Zähler zuletzt 2026-10-21 bestanden, seit der Statusleiste nicht wiederholt |
 | Netz-Lasttest | `scripts/net-load.py` gegen die Simulation (nur Skriptprüfung) und das Testgerät | auf dem Testgerät bestanden ([Implementierung](implementierung.md#prüfungen-auf-der-steuerung)) |
 | MQTT im LAN | Simulation gegen Mosquitto 2.1.2 im Heimnetz (von Hand, 2026-10-21) | Zustände, Zählerwerte (etwa 1/s), Ereignisse, Befehl Ladestrom, `online` true/false |
@@ -47,7 +47,7 @@ scripts/sim-run.sh [--build] [--dip=0x109] [--rotary=5] [--http-port=8081] [--re
 
 `sim-run.sh` startet die Simulation zum Ausprobieren ([Bedienung](simulation-bedienung.md)): Web/API `http://127.0.0.1:8081/`
 (Werkszugang `admin`/`wallfree`), Telnet-Shell `127.0.0.1:2323`, Flash in `build/sim-flash.bin`
-(löschen = fabrikneu). Ports unter 1024 bräuchten Root-Rechte, daher 8081 und 2323.
+(löschen = fabrikneu), Modbus TCP (nur mit `modbus_enable`) `127.0.0.1:5020`. Ports unter 1024 bräuchten Root-Rechte, daher 8081, 2323 und 5020.
 Ohne Simulation zeigt `scripts/web-preview.py` die Oberfläche mit Attrappen der API (darunter ein 40-h-Verlauf)
 (`http://127.0.0.1:8080/`).
 
@@ -77,6 +77,7 @@ Tests ([tests/e2e/test_e2e.py](../tests/e2e/test_e2e.py), Hilfen in [wfsim.py](.
 | T7Zeit | eigener SNTP-Server auf 127.0.0.1: ohne Zeitserver `time` = null; `ntp_server` setzen wirkt sofort, Uhrzeit des Servers in `/system/info`, neue Protokolleinträge mit `wall_ms`, ältere ohne; `ntp_enable` aus -> `time` null; ungültiger Server -> 400; Neustart: Uhrzeit aus der RTC mit leerem `server`, Startereignis mit `wall_ms`, Abgleich löst sie ab; mit `ntp_enable` aus bleibt `time` null | SOLL-TIME-01..04, SOLL-ERR-12 |
 | T8StufeC | Probe des Prüfablaufs Stufe C ([Prüfstecker](pruefstecker.md#5-prüfablauf-stufe-c)) mit den Einstellungen des Testgeräts (DIP 111, Drehschalter 4, LD 22, CR 40): C1 PP-Klassen, C2 Verriegeln, Selbsttest, PWM 26,6 %/16,6 %, Schlüssel, Weckfolge, C3 Laden, B/C/D/E, Diode, Schlüssel aus mit `stop_timeout`, C4 Fehlerstrom in Ruhe (Selbsttest scheitert unter Fehlerstrom, besteht danach) und beim Laden (kein Laden bis Selbsttest in A), C6 WARP-Zustände und Strom 0 als Stromsperre | SOLL-PP, SOLL-CP, SOLL-SM, SOLL-PROT, SOLL-CUR-11 |
 | T9WieSteuerung | zweiter Bau mit der Log- und Shell-Konfiguration der Steuerung (kein Konsolen-Log, kein Telnet): startet ohne Startschleife, Konsole antwortet, `log` enthält die Startmeldungen und `clear` leert ihn | SOLL-SH-22 |
+| T10Modbus | eigener kleiner Modbus-TCP-Client: ab Werk kein Port, Einschalten ohne Neustart; Ablauf der evcc-Vorlage `wallbe` (100, 528 = Drehschalter x 10, Coil 400, Laden mit 528 = 100 -> Tastgrad 16,6 %, Freigabe weg -> Stromsperre), derselbe Slot wie WARP, HTTP übernimmt (letzter Schreiber), Ausnahme 2 bei Konfiguration; zwei Verbindungen, die dritte wird geschlossen; Ausschalten trennt |
 | T3Konsole | Konsole `POST /system/shell`: im Werkszugang 403, ohne Anmeldung 401; Text, Filter `param list lock`, Kürzung bei mehr als 2 KB, unbekanntes Kommando, zu lange Zeile 413, `threads`; Kommandobaum `/system/shell_commands` in mehreren Teilen, ohne `kernel`; keine Zephyr-Zusatzkommandos (`kernel`, `devmem`, `device`, `date`); `flashread` (SOLL-SH-24): Simulation "nicht verfügbar", Sektor 7, über das Ende von Sektor 6 hinaus und RAM "nicht erlaubt", Länge über 1024, ungültige Adresse; Kommando wirkt (`current`); `telnet_enable` gibt es nicht mehr (400); `sim sleep 30000` über die Konsole hält den HTTP-Server an -> Neustart `interface_hang`/`http_server` | SOLL-SH-19/21/23/24, SOLL-RT-11 |
 
 ### Abweichungen der Simulation von der Steuerung

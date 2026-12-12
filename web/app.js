@@ -697,9 +697,22 @@ async function restart(setMsg) {
 const SYS_PARTS = {
 	netzwerk: ['Netzwerk', ['net_', 'ntp_']],
 	mqtt: ['MQTT', ['mqtt_']],
+	modbus: ['Modbus TCP', ['modbus_']],
 	zaehler: ['Zähler (nur Anzeige)', ['meter_']],
 	temperatur: ['Prozessortemperatur', ['mcu_']],
 };
+
+const MODBUS_WARN = 'Modbus TCP kennt keine Anmeldung: Jedes Gerät im Netz kann dann Ladestrom, '
+	+ 'Freigabe und Verriegelung steuern. Nur einschalten, wenn das Netz vertrauenswürdig ist. Einschalten?';
+
+function ModbusInfo() {
+	return html`<p class="muted">Modbus TCP auf Port 502 mit der Registertabelle der wallbe Eco 2.0,
+		z. B. für die evcc-Vorlage <code>wallbe</code>, Home Assistant oder ioBroker mit Modbus-Verbindung.
+		Für evcc mit der Vorlage <code>tinkerforge-warp-ws</code> nicht nötig: Die WARP-Schnittstelle ist
+		immer an. Über Modbus lassen sich nur Freigabe, Ladestrom und Steuerwerte schreiben, keine
+		Einstellungen.</p>
+		<p class="warn">Modbus TCP kennt keine Anmeldung. Nur in einem vertrauenswürdigen Netz einschalten.</p>`;
+}
 
 function SysConfig({ part }) {
 	const [title, prefixes] = SYS_PARTS[part];
@@ -722,6 +735,7 @@ function SysConfig({ part }) {
 	const save = async (ev) => {
 		ev.preventDefault();
 		const body = { ...edit };
+		if (body.modbus_enable && !cfg.saved.modbus_enable && !confirm(MODBUS_WARN)) return;
 		for (const n of Object.keys(body)) {
 			if (!codes.has(n)) continue;
 			const x = Number(String(body[n]).trim().replace(',', '.'));
@@ -746,6 +760,7 @@ function SysConfig({ part }) {
 		}
 	};
 	return html`<${Card} title=${title}>
+		${part === 'modbus' && html`<${ModbusInfo} />`}
 		<form onSubmit=${save}>
 		${info.filter((p) => prefixes.some((x) => p.name.startsWith(x))).map((p) => {
 			const set = (v) => setEdit({ ...edit, [p.name]: v });
@@ -772,7 +787,7 @@ function SysConfig({ part }) {
 		<div class="row"><button class="primary" type="submit">Speichern</button></div>
 		</form>
 		<${Msg} m=${msg} />
-		${msg && msg.ok && part !== 'temperatur' && html`<p class="muted msg">Zustand der Verbindung unter
+		${msg && msg.ok && part !== 'temperatur' && part !== 'modbus' && html`<p class="muted msg">Zustand der Verbindung unter
 			<a href="#/status">Status → Verbindungen</a>.</p>`}
 		${cfg.restart_required && html`<div class="row msg"><span class="warn">Gespeicherte Werte wirken erst
 			nach einem Neustart.</span><button onClick=${() => restart(setMsg)}>Jetzt neu starten</button></div>`}
@@ -1421,7 +1436,8 @@ function Status({ live, expert }) {
 }
 
 // "Laden" (Parameter der Ladelogik) nur in der Expertenansicht
-const SETTINGS = [['laden', 'Laden'], ['netzwerk', 'Netzwerk'], ['mqtt', 'MQTT'], ['zaehler', 'Zähler'],
+const SETTINGS = [['laden', 'Laden'], ['netzwerk', 'Netzwerk'], ['mqtt', 'MQTT'], ['modbus', 'Modbus'],
+	['zaehler', 'Zähler'],
 	['zugang', 'Anmeldedaten']];
 
 function Settings({ sub, live, expert }) {

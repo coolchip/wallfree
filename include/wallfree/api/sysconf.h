@@ -48,6 +48,7 @@ struct wf_sysconf {
 	bool ntp_enable;        /**< Uhrzeit per SNTP holen */
 	char ntp_server[WF_NTP_SERVER_MAX + 1]; /**< Name oder IPv4, optional :Port; "" = automatisch */
 	int16_t mcu_temp_offset; /**< 0,1 Grad, zur Prozessortemperatur addiert (SOLL-API-35) */
+	bool modbus_enable;     /**< Modbus-TCP-Server (SOLL-MB-01, F41), ab Werk aus */
 };
 
 /** meter_framing */
@@ -75,7 +76,7 @@ struct wf_syspar {
 };
 
 #define WF_SYS_ID_FIRST 3010
-#define WF_SYS_ID_LIVE  3020 /**< ab hier sofort wirksam (mqtt_*, ntp_*, mcu_temp_offset) */
+#define WF_SYS_ID_LIVE  3020 /**< ab hier sofort wirksam (mqtt_*, ntp_*, mcu_temp_offset, modbus_enable) */
 
 void wf_sysconf_defaults(struct wf_sysconf *c);
 size_t wf_sys_count(void);

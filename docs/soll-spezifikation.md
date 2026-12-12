@@ -7,7 +7,7 @@ Originalverhalten steht in der [Ladeautomat-Spezifikation](../../wallbe2/docs/la
 Sie ist **kein Sicherheitsnachweis**. Weder bestandene Tests noch diese Spezifikation
 belegen elektrische Sicherheit oder Eignung für den Ladebetrieb.
 
-Die Fragen F1..F39 sind entschieden (F19 entfallen mit F37, F32 durch SOLL-TIME ersetzt) ([Abschnitt 15](#15-entscheidungen-und-offene-punkte)).
+Die Fragen F1..F41 sind entschieden (F19 entfallen mit F37, F32 durch SOLL-TIME ersetzt) ([Abschnitt 15](#15-entscheidungen-und-offene-punkte)).
 Umsetzungsstand und Festlegungen im Detail: [Implementierung](implementierung.md).
 
 ## Lesehilfe
@@ -86,10 +86,11 @@ Beispielkonfiguration der vorhandenen Wallbox: [Hardware, Ist-Einstellungen](../
 ### 1.4 Abgrenzung (nicht im Umfang)
 
 Kartenleser/RFID (zukünftige Erweiterung, Nutzer 2026-10-28; Ideen in implementierung.md), OCPP,
-Mobilfunk, Master-Slave/Lastverteilung, Modbus TCP und die
-Modbus-Register-Schnittstelle des Originals, TLS, Nachbau der Originalweboberfläche.
+Mobilfunk, Master-Slave/Lastverteilung, TLS, Nachbau der Originalweboberfläche.
 **Im Umfang, aber nur zur Anzeige:** Energiezähler über Modbus RTU (F28, Abschnitt
-[12.5](#125-energiezähler-modbus-rtu-nur-anzeige)). Für OCPP wird später eine
+[12.5](#125-energiezähler-modbus-rtu-nur-anzeige)). **Im Umfang, ab Werk aus:** Modbus TCP
+mit der Registertabelle der wallbe Eco 2.0 für Energiemanager, die die Wallbox bisher so
+angesprochen haben (F41, Abschnitt [12.8](#128-modbus-tcp-wie-wallbecompleo)). Für OCPP wird später eine
 allgemeine Implementierung vorgesehen; die Architektur lässt Platz (eigener Slot in der
 Stromkette, Freigabequelle, Statusereignisse). Details: [Abschnitt 14](#14-nicht-umgesetzt--später).
 
@@ -608,9 +609,9 @@ Tab. 8-2 (S. 49/50); Wirkung nach [Taktbaum §Digitale Eingänge](../../wallbe2/
 
 | Kennung | Anforderung | Quelle |
 | --- | --- | --- |
-| SOLL-EN-01 | **Ladeerlaubnis** liegt vor, wenn mindestens eine Bedingung gilt: (a) D7 an und EN-Funktion aktiv; (b) D10 an und Slot `external` > 0 (F34); (c) weder D7 noch D10 an. **[ABW]** Bedingung (b) ist neu: evcc schreibt nur den Strom (WARP `evse/external_current`) und kann so auch mit D10 laden starten und beenden. Das Freigabe-Register des Originals (Feld 400) entfällt (F37). **[ABW]** Die RFID-Whitelist (`c87`) und OCPP-Autorisierung (`c88`) entfallen (nicht im Umfang). | Ist §5, HB S. 15; (b) Nutzer 2026-11-12 (F34) |
+| SOLL-EN-01 | **Ladeerlaubnis** liegt vor, wenn mindestens eine Bedingung gilt: (a) D7 an und EN-Funktion aktiv; (b) D10 an und Slot `external` > 0 (F34); (c) weder D7 noch D10 an. **[ABW]** Bedingung (b) ist neu: evcc schreibt nur den Strom (WARP `evse/external_current`) und kann so auch mit D10 laden starten und beenden. Ein eigenes Freigabe-Register (Original Feld 400) gibt es nicht (F37); Modbus TCP bildet Coil 400 auf den Slot `external` ab (SOLL-MB-21). **[ABW]** Die RFID-Whitelist (`c87`) und OCPP-Autorisierung (`c88`) entfallen (nicht im Umfang). | Ist §5, HB S. 15; (b) Nutzer 2026-11-12 (F34) |
 | SOLL-EN-02 | **Freigabe** = Ladeerlaubnis und keiner der Sperrgründe: ERR-CABLE-REJECT, nicht verriegelt (D4 an und Zustand != LOCKED), Fehlerstrom-/RCM-Fehler, ERR-CONTACTOR, sowie jeder weitere aktive Fehler der Klassen P/V/K. | Ist §5 (erweitert) |
-| SOLL-EN-03 | Kein Freigabe-Register (F37): Original Feld 400 wird weder angeboten noch beim Import übernommen. | Nutzer 2026-11-13 |
+| SOLL-EN-03 | Kein Freigabe-Register als Parameter (F37): Original Feld 400 wird nicht beim Import übernommen und ist kein Parameter. Coil 400 von Modbus TCP schreibt den Slot `external` (SOLL-MB-21, F41). | Nutzer 2026-11-13, 2026-12-12 |
 | SOLL-EN-10 | **Verfügbarkeit** fehlt, wenn (D8 an und XR-Funktion inaktiv) oder (D10 an und `available_register` (Original Feld 402) != 1). Folge: CP-Status F, -12 V DC (nach geordnetem Ende, Rang 6). | Ist §2a, Ist §6, HB S. 15 |
 | SOLL-EN-11 | Startwert `available_register` nach Neustart: 1 (Original: `.data` `c89` = 1, Lade-Init setzt 1). | Datei `0x4cdf9` = 1, Decompilat `0x08039cd8` |
 | SOLL-EN-12 | Ohne D10 ist die evcc-Anbindung (Slot `external`) von der Freigabe unabhängig: `external` = 0 bewirkt Stromsperre, nicht Entzug der Freigabe. Mit D10 an gibt `external` > 0 frei (SOLL-EN-01 b); `external` = 0 entzieht dann die Freigabe, sofern nicht EN (mit D7) freigibt. | Arch §8, Nutzer 2026-11-12 (F34) |
@@ -699,6 +700,7 @@ abgelehnt (E14). Namen sind Vorschläge (WARP-angelehnt, englisch).
 | `mqtt_prefix` | Text | 0..64 Zeichen, leer = `wallfree/<MAC-Ende>` | leer | ja | – | nein | SOLL-MQTT-12 |
 | `mqtt_interval` | s | 0..3600 (0 = ohne Bremse) | 1 | ja | – | nein | SOLL-MQTT-11 |
 | `mqtt_commands` | 0/1 | 0..1 | 0 | ja | – | nein | SOLL-MQTT-20 |
+| `modbus_enable` | 0/1 | 0..1 | 0 | ja | – | nein | SOLL-MB-01 |
 
 Netz- und Systemparameter (`net_*`) wirken **nach einem Neustart**
 (`POST /system/restart` oder Shell); bis dahin läuft die beim Start angewandte Konfiguration.
@@ -713,7 +715,8 @@ gleiche Adresse für Router/DHCP wie im Original und keine ARP-Verzögerung beim
 Bootloader und Wallfree ([Bootloader](../../wallbe2/docs/bootloader.md#update-betrieb-bootloader-box-t-firmware-081)).
 Die Zählerparameter (`meter_*`) wirken ebenfalls nach einem Neustart (evcc liest die
 Fähigkeiten nur beim Verbinden, SOLL-MTR-30). Die MQTT-Parameter (`mqtt_*`) wirken **sofort**: Die
-Verbindung zum Broker wird mit den neuen Werten neu aufgebaut (SOLL-MQTT-31).
+Verbindung zum Broker wird mit den neuen Werten neu aufgebaut (SOLL-MQTT-31). `modbus_enable`
+wirkt ebenfalls sofort (SOLL-MB-01).
 
 Feste Konstanten (keine Parameter, Änderung nur nach Absprache): Anlauf 5 s (E9),
 Frist geordnetes Ende 5 s (E7), Überstrom 1,25 x/5 s und 1,1 x/95 s (E22), Werksreset
@@ -1043,6 +1046,61 @@ Nutzer 2026-10-26 (ersetzt F32 "keine Uhrzeit"). Die Uhrzeit dient nur der Anzei
 | SOLL-TIME-03 | Abgleich: nach dem Start und bei Änderung; nach Erfolg stündlich, nach Fehlschlag nach 60 s, verdoppelt bis 1 h. Antworten außerhalb 2025..2099 werden verworfen. `GET /system/info` meldet `time` = `{"time_ms", "synced_ms", "server"}` oder `null`; `synced_ms` ist `null`, solange die Zeit aus der RTC stammt (SOLL-TIME-04). | [ANN]; stündlich: Nutzer 2026-11-11 (die laufende Uhr zählt mit dem Quarz, etwa −55 ppm; stündlich bleibt der Fehler unter 0,25 s; die RTC am genaueren 32-kHz-Takt als laufende Uhr wäre deutlich mehr Code für Zeitstempel, die das nicht brauchen) |
 | SOLL-TIME-04 | Keine Pufferbatterie: Die Uhrzeit übersteht Neustarts, solange die Versorgung anliegt, aber keinen Spannungsausfall. Jeder erfolgreiche Abgleich stellt die RTC des STM32 (UTC, Auflösung 1 s). Beim Start mit `ntp_enable` gilt eine gültige RTC bis zum ersten Abgleich als Uhrzeit; gültig heißt: Kalender seit dem letzten Spannungsausfall gestellt, Takt läuft, Zeit in 2025..2099. `/system/info` meldet dann `server` leer und `synced_ms` null. | Nutzer 2026-10-30; Hardware (externer 32-kHz-Takt an PC14, keine Batterie an VBAT bekannt) |
 
+### 12.8 Modbus TCP (wie wallbe/Compleo)
+
+Grundlage: F41; Registertabelle der Originalfirmware ([wallbe2 modbus-slave.md](../../wallbe2/docs/modbus-slave.md)),
+evcc-Vorlagen `wallbe` und `phoenix-ev-eth`. Modbus TCP ist eine zusätzliche Schnittstelle
+neben WARP (12.1) für Energiemanager, die die Wallbox bisher über Modbus angesprochen haben.
+
+**Grundsatz und Verbindung**
+
+| Kennung | Anforderung | Quelle |
+| --- | --- | --- |
+| SOLL-MB-01 | Modbus TCP ist optional, Werkszustand aus (`modbus_enable` = 0): kein offener Port. Einschalten und Ausschalten wirken sofort (Ausschalten trennt bestehende Verbindungen). Die Weboberfläche warnt beim Einschalten, dass Modbus TCP keine Anmeldung kennt. | F41 |
+| SOLL-MB-02 | TCP-Port 502, keine Anmeldung, kein TLS. Jede Unit-ID wird beantwortet (das Original nutzt 255). Höchstens 2 gleichzeitige Verbindungen; eine weitere wird sofort geschlossen. Eine Verbindung ohne Anfrage seit 120 s wird geschlossen. | F41; Original: Unit 255 |
+| SOLL-MB-03 | Funktionscodes 1, 2 (Bits, bis 2000), 3, 4 (Register, bis 125), 5, 6, 15, 16, 23. Input- und Holding-Register teilen sich eine Tabelle, ebenso Discrete Inputs und Coils (wie Original). Unbekannte Funktion: Ausnahme 1. Unbekannte Adresse lesen: 0 (wie Original); schreiben: Ausnahme 2. Mehrfach-Schreiben prüft erst alle Adressen und schreibt dann. | Original, [ABW] siehe SOLL-MB-22 |
+| SOLL-MB-04 | Zahlen über mehrere Register: niederwertiges Wort zuerst; Texte: erstes Zeichen im niederwertigen Byte (wie Original). | Original |
+| SOLL-MB-05 | Ein fehlender oder gestörter Client ist kein Fehler der Ladelogik. Der Thread läuft mit niedrigster Priorität, ist nicht Teil der Thread-Überwachung und hält die Sperre der Ladelogik nur für die Bearbeitung einer Anfrage. Es gibt keine Ausfallreaktion: Freigabe und Sollstrom bleiben nach einem Verbindungsabbruch, wie zuletzt geschrieben (wie Original). | F41 |
+
+**Lesen**
+
+| Kennung | Register/Bits | Inhalt |
+| --- | --- | --- |
+| SOLL-MB-10 | 100 | CP-Status als Zeichen `'A'`..`'F'` |
+| | 101 | Kabelwert in A (13, 20, 32, 63; -1 ungültig) |
+| | 102/103 | Ladedauer in s (u32) |
+| | 104, 802 | DIP-Schalter (Bitmaske D1..D10) |
+| | 105/106, 149..154 | Firmwarestand als Text (4 bzw. 12 Zeichen) |
+| | 300 | erlaubter Ladestrom in 0,1 A |
+| | 301..303 | MAC-Adresse |
+| | 310..314 | Hostname (10 Zeichen) |
+| | 315..326 | IP-Adresse, Netzmaske, Gateway, je Oktett ein Register |
+| | 327..330, 390, 519..527 | Konfiguration (Ausgangs- und Eingangsfunktionen, Schützüberwachung usw.) über die Feldnummer der Parametertabelle (10.1), nur lesbar |
+| | 528 | Sollstrom in 0,1 A (SOLL-MB-21) |
+| | 801, 3384 | Drehschalter in A |
+| SOLL-MB-11 | 107, 155 | Fehlerbits wie Original: 107 Bit 0/1 Kabel abgewiesen (Bit 1 mit D3), 2 PP, 3 CP, 4 Verfügbarkeit fehlt, 5 Verriegeln, 6 Entriegeln, 7 LD verloren, 8 Überstrom, 9 Zählerverbindung, 10 Status D, 11 Schütz, 12 Diode, 14 Fehlerstrom; 155 Bit 1 Fehlereingang, 3 RCM-Selbsttest, 4 RCM-Sensor, 5 DC 6 mA, 6 AC 30 mA |
+| SOLL-MB-12 | Bits 200..208 | Eingänge LD, EN, ML, XR, Ausgänge ER, LR, VR, CR, Eingang IN |
+| | Bits 400..408, 440, 468 | Freigabe (SOLL-MB-21), 5 %, Verfügbarkeit, Verriegelungswunsch, DHCP (404), Register-Ausgänge 1..4, Entriegeln, Pause |
+| | Bits 436, 465, 467 | Freigabe der Ladelogik, verriegelt, Stromsperre |
+| | weitere Bits | Laufzeit- und Konfigurationswerte 0/1 über die Feldnummer (10.1, 10.2) |
+| SOLL-MB-13 | 108..141 | mit Zähler (12.5): Spannungen L1..L3 in V, Ströme L1..L3 in A, Wirkleistung in W, Energie in kWh (128), Energie des Ladevorgangs in kWh (132), Frequenz in Hz (134), je u32/s32 gerundet; nicht gelieferte Werte 0 |
+| | 904/905, 2980..2983 | Energie in Wh (u32 bzw. u64) |
+| | 3376..3379 | Energie des Ladevorgangs in Wh (ab dem Anstecken; ist der Zähler erst später erreichbar, ab dann) |
+
+**Schreiben**
+
+| Kennung | Anforderung | Quelle |
+| --- | --- | --- |
+| SOLL-MB-20 | Jeder Schreibzugriff läuft über die Zugriffsschicht der Ladelogik (SOLL-API-20) mit denselben Prüfungen wie HTTP; abgelehnte Werte ergeben Ausnahme 3 (Bereich) bzw. 4 (Zustand, z. B. Verriegeln außerhalb S1). | SOLL-PAR-02 |
+| SOLL-MB-21 | **Freigabe und Sollstrom:** Coil 400 (Freigabe) und Register 528 (0,1 A) schreiben gemeinsam den Slot `external`: Freigabe an und 528 ≥ 60 ergibt 528 x 100 mA, sonst 0 (Stromsperre bzw. mit D10 keine Freigabe). 528 über 800 wird auf 80 A begrenzt, 1..59 sperrt wie im Original. Ohne Freigabe wird 528 nur gemerkt. Beim Start ist 528 der Drehschalterwert x 10 (evcc erkennt daran die 0,1-A-Auflösung), Coil 400 = `external` > 0. Ändert HTTP, MQTT oder Shell den Slot, übernimmt Modbus diesen Stand (Freigabe = Wert > 0, 528 = Wert / 100); es gilt der letzte Schreiber. | F41, Original |
+| SOLL-MB-22 | Schreibbar sind nur Coils 400, 401, 402, 403, 405..408, 440, 465 (löst einen Ver-/Entriegelungszyklus aus, SOLL-PAR-40), 468 und Register 528. **[ABW]** Das Original nimmt auch Konfiguration, Netzwerk, Neustart und Werksreset über Modbus an. Grund: keine Anmeldung (SOLL-MB-01). | F41 |
+| SOLL-MB-23 | Status über `GET /system/info` nicht nötig; die Shell zeigt mit `modbus` Port, Verbindungen und Zähler (Anfragen, Schreibzugriffe, Ausnahmen, Trennungen, Abweisungen). | [ANN] |
+
+Prüfung 12.8: PC – Rahmen, Lesen aller Bereiche, Schreibregeln, Freigabe/Sollstrom und letzter
+Schreiber, Mehrfach-Schreiben, Ausnahmen, Energie des Ladevorgangs (`tests/api`). native_sim –
+Ende-zu-Ende mit einem Modbus-Client: Port aus/ein/aus, evcc-Ablauf, zwei Verbindungen. H1 –
+Betrieb mit der evcc-Vorlage `wallbe` auf der Steuerung.
+
 ## 13. Parameterspeicher, Startablauf, Werksreset
 
 ### 13.1 Parameterspeicher (P1)
@@ -1097,7 +1155,7 @@ Taster, Persistenz.
 | OCPP | 427, 3843..3861, 466, `cec`, `c88`, R155.0 | entfällt; später allgemeine Implementierung über SOLL-API-20 und eigenen Strom-Slot |
 | Mobilfunk | Modem-Task, PD0/PD1/PB10, PE10/PE11, 418 | entfällt (BKP15 = 0) |
 | Master-Slave/Lastverteilung | 426, 438, 464, 996, 998, R107.15 | entfällt |
-| Modbus TCP, Modbus-Register-Schnittstelle | Register-/Coil-Schnittstelle | entfällt; Modbus RTU nur als Client für den Zähler (12.5), Baudrate 386 -> `meter_baud` (kein Import) |
+| Modbus TCP: Konfiguration schreiben, OCPP-, RFID- und Summer-Felder | Register 327..330, 390, 519..527, Coils 404, 409..438 u. a. | nur lesbar bzw. entfällt (12.8, F41); Baudrate 386 -> `meter_baud` (kein Import) |
 | TLS | – | vorerst nicht; Zugangsdaten daher im LAN mitlesbar |
 | Originalweboberfläche, Feldnummern-API | `/daten`, Felder | entfällt (E21) |
 | Feld 485 (OTP) | `0x1FFF7890` | entfällt (E13) |
@@ -1151,9 +1209,10 @@ Projekt): [Architektur](architektur.md#2-entscheidungen).
 | F34 | Freigabe durch evcc, Schlüssel als Zwangsladen (2026-11-12) | Mit D10 gibt `external` > 0 frei; mit D7 und D10 hebt der Schlüssel die evcc-Vorgabe auf und lädt mit dem Höchststrom aus Drehschalter, Kabel und Eingängen; Startwert von `external` mit D10 = 0 | Nutzer: evcc muss Laden starten können (bei Tinkerforge WARP genügt `external_current` > 0, weil der manuelle Slot ab Werk mit Autostart offen ist; evcc schreibt nur diesen Wert), und der Schlüssel soll ohne evcc laden (Befund 3). Ein eigener Schlüssel-Ladestrom wurde erwogen und verworfen: der Höchststrom genügt. Folge: Lädt der Schlüssel, während evcc 0 vorgibt, meldet evcc "disabled but charging" | SOLL-EN-01/12/13, SOLL-CUR-04/15 |
 | F35 | Schutzpfad und Schützüberwachung (2026-11-13) | Störfilter im Interrupt und in der zyklischen Kontrolle; Schutzauslösung ohne erkannten Fehlerstrom wird ERR-RCM-TRIP; Diagnosezähler; Schützüberwachung auch im Ein (Modi 1..3) | Testgerät hing in S6 mit abgeschaltetem Schütz: Der Interrupt hatte (vermutlich bei einer Schaltstörung) den Schutzmerker gesetzt, der Automat kannte keinen Fehler und der Merker löste sich nur bei Schütz aus. Das Original fragt die Leitungen nur alle ~25 ms ab und setzt die Überwachung bei Unterspannung aus, ist also gegen kurze Spitzen unempfindlich; die Ausblendung bei Unterspannung wird nicht übernommen | SOLL-PROT-05/14/15/25 |
 | F36 | `iec61851_state` bei erlaubtem Strom 0 (2026-11-13) | C wird als B gemeldet, wie WARP | evcc wertet C als „lädt“; bleibt ein Fahrzeug nach dem Ausschalten in C (Nissan Leaf ZE0 etwa 5 min), meldet evcc „disabled but charging“ und schaltet nach 60 s wieder ein (An/Aus-Schleife). WARP meldet in diesem Fall B; ohne PWM ist das Schütz offen, also fließt sicher kein Strom (kein Zähler nötig). Ersetzt die Entscheidung vom 2026-11-08, den CP-Zustand unverändert zu melden | SOLL-API-03, Befund 4 |
-| F37 | Freigabe-Register (Original Feld 400) (2026-11-13) | entfällt mit `enable_register_default` | WARP kennt keine eigene Freigabe, nur Stromslots; das Gegenstück (Slot "Modbus TCP Freigabe") nutzen nur Modbus-Clients, Wallfree hat kein Modbus, evcc setzt nur `external`. Mit D10 gibt allein `external` > 0 frei. `available_register` und `pause_request` bleiben (F38) | SOLL-EN-01/03/12 |
+| F37 | Freigabe-Register (Original Feld 400) (2026-11-13) | entfällt mit `enable_register_default` | WARP kennt keine eigene Freigabe, nur Stromslots; evcc setzt nur `external`. Modbus TCP (F41) bildet Coil 400 auf `external` ab, ohne eigenen Merker. Mit D10 gibt allein `external` > 0 frei. `available_register` und `pause_request` bleiben (F38) | SOLL-EN-01/03/12 |
 | F38 | D7, D10 und EN wie beim Original (2026-11-14) | bleiben, wie sie sind: Die Stromvorgabe der Schnittstelle wirkt immer (wie Original Feld 528), D10 macht sie zusätzlich zur Freigabe, D7 den Freigabe-Eingang EN; D7 und D10 zusammen sind ein ODER, der Schlüssel lädt dabei mit dem Höchststrom (SOLL-EN-13). Einstellung „Schlüssel ist Freigabe, evcc steuert darunter“: D7 an, D10 aus; „Schlüssel aus = evcc, an = volle Leistung“: D7 und D10 an. Verworfen: Vorgabe ohne D10 sperren, Zwangsladen über Code 19 statt D7+D10, eigener EN-Code für UND | Umrüster sollen ihre DIP-Schalter behalten können; beide Wünsche (Schlüssel als Freigabe, Schlüssel als Zwangsladen) sind damit möglich; im Original wirkte der Strom ebenfalls immer und D7+D10 war ein ODER | SOLL-EN-01/12/13, SOLL-CUR-04 |
 | F39 | Ungültig-Kennung eines einzelnen Zählerwerts (2026-11-14) | leert nur diesen Wert, der Satz gilt | ABB B23 am Testgerät liefert für die Einspeise-Energie `FF..FF` (Variante ohne getrennte Einspeisezählung); vorher wurde deshalb jeder Satz verworfen und der Zähler blieb in `error`. Werte außerhalb des Bereichs oder NaN deuten eher auf Übertragungs- oder Belegungsfehler und verwerfen den Satz weiter | SOLL-MTR-12/13 |
+| F41 | Modbus TCP (2026-12-12, revidiert „Modbus TCP nicht im Umfang“) | Modbus TCP mit der Registertabelle der wallbe Eco 2.0 als zusätzliche Schnittstelle, ab Werk aus (`modbus_enable`), Einschalten mit Sicherheitswarnung (Einstellungen und Einrichtungsassistent). WARP (HTTP/WebSocket) bleibt immer an. Umfang: alles, was evcc und übliche Hausautomationen lesen und steuern, ohne OCPP, RFID und Summer. Schreibbar nur Steuerwerte (Freigabe, Sollstrom, Verfügbarkeit, Pause, Verriegeln, Register-Ausgänge), keine Konfiguration. Modbus und HTTP schreiben denselben Slot `external`, der letzte Schreiber gewinnt. Keine Ausfallreaktion bei verlorenem Client | Umrüster wollen ihre bisherige Anbindung behalten (evcc-Vorlage `wallbe`, Home Assistant und ioBroker über Modbus, eigene Skripte); Home Assistant und ioBroker haben keine eigene Integration, daher die Tabelle möglichst vollständig. Modbus TCP kennt keine Anmeldung: Konfiguration bleibt der angemeldeten API vorbehalten. Das Original hat keine Ausfallreaktion (Coil 432 betrifft nur OCPP), ein eigener Zeitgeber würde evcc-Pausen stören | 1.4, 12.8, SOLL-EN-01/03 |
 | F40 | Werkseinstellung Ausgang CR (2026-12-12) | Code 40 (beim Start blinkend, danach „A oder B ohne Fehler“) statt 17 („Ladesignal an“) | In der wallbe Eco 2.0 treibt CR den grünen Leuchtring der Front (VR blau, ER rot). Mit 17 blieb der Ring im Leerlauf dunkel, ein Anwender meldete, die LED leuchte anders als vorher. Mit 40 gilt wie bei der wallbe-Werkseinstellung: grün bereit, blau lädt, rot Störung. Auf anderen Geräten ist CR frei belegbar | SOLL-FN-10, 10.1 |
 
 ### 15.2 Annahmen und offene Punkte
