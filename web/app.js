@@ -1077,6 +1077,10 @@ function SystemPage({ onBusy, expert, setExpert }) {
 		<div class="row actions"><button onClick=${() => restart(setMsg)}>Neu starten</button></div>
 		<${Msg} m=${msg} />
 	<//>
+	<${Card} title="Einrichtungsassistent">
+		<p class="msg">Führt durch Schalter, Frontanzeige, Verriegelung, Schützüberwachung und Modbus.</p>
+		<div class="row actions"><button onClick=${() => { location.hash = '#/einrichtung'; }}>Assistent starten</button></div>
+	<//>
 	<${ViewCard} expert=${expert} setExpert=${setExpert} />
 	${expert && html`<${SysConfig} part="temperatur" />`}
 	${expert && html`<${Console} />`}
@@ -1450,6 +1454,233 @@ function Settings({ sub, live, expert }) {
 		: html`<${SysConfig} key=${s} part=${s} />`}`;
 }
 
+// ------------------------------------------------------------ Einrichtungsassistent (Entwurf)
+
+// Entwurf zum Ansehen: Die Firmware kennt weder den Merker "Einrichtung abgeschlossen" noch den
+// Modbus-Parameter; beides merkt sich vorerst der Browser. Alle anderen Schritte schreiben die
+// vorhandenen Parameter der Steuerung.
+const WIZ_KEY = 'wallfree.einrichtung';
+const wizGet = (k, d) => { try { return JSON.parse(localStorage.getItem(WIZ_KEY))[k] ?? d; } catch (e) { return d; } };
+const wizSet = (k, v) => {
+	let o = {};
+	try { o = JSON.parse(localStorage.getItem(WIZ_KEY)) || {}; } catch (e) { /* neu */ }
+	o[k] = v;
+	try { localStorage.setItem(WIZ_KEY, JSON.stringify(o)); } catch (e) { /* nur diese Sitzung */ }
+};
+
+const WIZ_STEPS = ['Hinweise', 'Modbus', 'Schalter', 'Frontanzeige', 'Verriegelung und Schütz', 'Fertig'];
+
+// Kurzfassung der DIP-Wirkung (docs/hardware.md Abschnitt 3)
+const DIP_TEXT = ['Steckdose: Belastbarkeit des Ladekabels (PP) auswerten',
+	'Kabel mit 13 A abweisen (mit D1)', 'Kabel mit 20 A zulassen (mit D1 und D2)',
+	'Steckerverriegelung ansteuern', 'Schützfehler an einen weiteren Ausgang melden (hier ohne sichtbare Wirkung)',
+	'Rückmeldung der Verriegelung auswerten (Eingang LD)', 'Laden nur mit Freigabe über EN, z. B. Schlüsselschalter',
+	'Verfügbarkeit über Eingang XR', 'Manuelle Verriegelung über Eingang ML',
+	'Freigabe über die Ladestrom-Vorgabe der Schnittstelle (evcc startet und beendet das Laden)'];
+const DIP_TYPICAL = [
+	['fest angeschlossenes Ladekabel, ohne Schlüsselschalter, mit evcc', [10]],
+	['Steckdose mit Verriegelung und Rückmeldung, mit Schlüsselschalter', [1, 2, 3, 4, 6, 7]],
+	['wie vor, zusätzlich mit evcc; der Schlüssel lädt unabhängig von evcc', [1, 2, 3, 4, 6, 7, 10]],
+];
+const ROTARY_A = ['5-%-Modus (kein Laden)', '6 A', '10 A', '13 A', '16 A', '20 A', '32 A', '63 A', '70 A', '80 A'];
+
+// Hinweise zu widersprüchlichen oder heiklen Stellungen; [Stufe, Text]
+function switchHints(dip, rotary, ld) {
+	const on = (n) => (dip >> (n - 1)) & 1;
+	const h = [];
+	if (rotary === 0 || rotary >= 10) h.push(['bad', 'Drehschalter auf ' + (rotary >= 10 ? 'ungültiger Stellung' : '0 (5-%-Modus)') + ': die Ladestation lädt nicht.']);
+	if (on(2) && !on(1)) h.push(['warn', 'D2 wirkt nur zusammen mit D1.']);
+	if (on(3) && !(on(1) && on(2))) h.push(['warn', 'D3 wirkt nur zusammen mit D1 und D2.']);
+	if (on(6) && !on(4)) h.push(['warn', 'D6 (Rückmeldung) ohne D4 (Verriegelung) ist wirkungslos.']);
+	if (on(4) && on(6) && ld === 3) h.push(['warn', 'Bei wallbe-Ladestationen meldet der Verriegelungsmotor nur einen kurzen Impuls: Eingang LD auf „Impuls“ stellen (Schritt 5), sonst schlägt das Verriegeln fehl.']);
+	if (on(4) && !on(1)) h.push(['warn', 'Verriegelung (D4) ohne Steckdose (D1): bei fest angeschlossenem Kabel meist nicht gewollt.']);
+	if (on(7) && on(10)) h.push(['ok', 'D7 und D10: evcc startet das Laden über den Ladestrom; der Schlüssel lädt unabhängig davon mit dem Höchststrom.']);
+	return h;
+}
+
+function SwitchPicture({ dip, rotary }) {
+	const W = 64, top = 18, pitch = 22;
+	const rot = rotary === undefined ? '?' : rotary.toString(16).toUpperCase();
+	return html`<svg class="wiz-sw" viewBox="0 0 300 260" role="img" aria-label="Stellung von Drehschalter und DIP-Schaltern">
+		<g transform="translate(60 120)">
+			<circle r="44" class="sw-body" />
+			<circle r="30" class="sw-knob" />
+			<text y="9" class="sw-big">${rot}</text>
+			<text y="70" class="sw-cap">Drehschalter</text>
+			<text y="88" class="sw-sub">${rotary === undefined ? '' : rotary < 10 ? ROTARY_A[rotary] : 'ungültig'}</text>
+		</g>
+		<g transform="translate(150 ${top})">
+			<rect x="0" y="-8" width=${W + 52} height=${10 * pitch + 6} rx="6" class="sw-body" />
+			${[...Array(10).keys()].map((i) => {
+				const on = dip !== undefined && (dip >> i) & 1;
+				return html`<g transform=${'translate(0 ' + i * pitch + ')'}>
+					<text x="12" y="13" class="sw-lbl">D${i + 1}</text>
+					<rect x="38" y="1" width=${W} height="16" rx="3" class="sw-slot" />
+					<rect x=${on ? 38 + W - 30 : 38} y="1" width="30" height="16" rx="3" class=${on ? 'sw-on' : 'sw-off'} />
+				</g>`;
+			})}
+			<text x=${38 + W} y=${10 * pitch + 14} class="sw-sub" text-anchor="end">ON →</text>
+		</g>
+	</svg>`;
+}
+
+// Auswahl eines Parameters, speichert sofort
+function WizSelect({ name, value, opts, onSaved, only }) {
+	const [msg, setMsg] = useState(null);
+	const save = async (v) => {
+		try {
+			await post('/evse/params', { [name]: Number(v) });
+			setMsg({ ok: true, text: 'gespeichert' });
+			onSaved();
+		} catch (e) { setMsg({ ok: false, text: e.body && e.body.errors ? e.body.errors[name] : e.message }); }
+	};
+	const idx = only || opts.map((_, i) => i);
+	return html`<div class="row"><select value=${value} onChange=${(e) => save(e.target.value)}>
+		${value !== undefined && !idx.includes(value) && html`<option value=${value}>${value} – ${opts[value]}</option>`}
+		${idx.map((i) => html`<option value=${i}>${i} – ${opts[i]}</option>`)}</select><${Msg} m=${msg} /></div>`;
+}
+
+// Leuchtring der wallbe Eco 2.0: rot ER, blau VR, gruen CR (wallbe2 hardware.md)
+const FRONT = [['rot', 'ER', 0, '#e5484d'], ['blau', 'VR', 2, '#3b82f6'], ['grün', 'CR', 3, '#22c55e']];
+const FRONT_WALLBE = { out_function_er: 15, out_function_vr: 16, out_function_cr: 40 };
+
+function FrontRing({ outputs }) {
+	const lit = FRONT.filter(([, , bit]) => (outputs >> bit) & 1);
+	const col = lit.length ? lit.map((f) => f[3]) : ['none'];
+	return html`<svg class="wiz-ring" viewBox="0 0 120 120" role="img" aria-label=${'Leuchtring jetzt: ' + (lit.map((f) => f[0]).join(' und ') || 'aus')}>
+		${col.map((c, i) => html`<circle cx="60" cy="60" r="42" fill="none" stroke-width="14" class=${c === 'none' ? 'ring-off' : ''}
+			stroke=${c === 'none' ? undefined : c} stroke-dasharray=${col.length > 1 ? (264 / col.length) + ' 264' : undefined}
+			transform=${'rotate(' + (-90 + i * 360 / col.length) + ' 60 60)'} />`)}
+		<text x="60" y="65" class="sw-sub" text-anchor="middle">${lit.map((f) => f[0]).join(' + ') || 'aus'}</text>
+	</svg>`;
+}
+
+function Wizard({ live }) {
+	const [step, setStep] = useState(0);
+	const [vals, setVals] = useState({});
+	const [read, setRead] = useState(wizGet('hinweise', false));
+	const [modbus, setModbus] = useState(wizGet('modbus', false));
+	const [msg, setMsg] = useState(null);
+	const load = () => api('/evse/params').then(setVals).catch(() => { /* Verbindung zeigt der Kopf */ });
+	useEvery(load, 2000);
+	const first = !wizGet('fertig', false);
+	const go = (n) => { setStep(n); scrollTo(0, 0); };
+	const canNext = step !== 0 || read;
+	const dip = vals.dip_override, rotary = vals.rotary, ld = vals.in_function_ld;
+	const dipOn = (n) => dip !== undefined && (dip >> (n - 1)) & 1;
+	const hints = dip === undefined ? [] : switchHints(dip, rotary, ld);
+	const applyWallbe = async () => {
+		try { await post('/evse/params', FRONT_WALLBE); setMsg({ ok: true, text: 'Vorlage übernommen' }); load(); }
+		catch (e) { setMsg({ ok: false, text: e.message }); }
+	};
+	const finish = () => { wizSet('fertig', true); location.hash = '#/'; };
+
+	const body = [
+		// 1 Hinweise
+		() => html`
+			<p>Wallfree ist freie Software und ersetzt die Firmware der Ladesteuerung. Sie wird ohne jede
+				Gewährleistung bereitgestellt.</p>
+			<ul>
+				<li>Anschluss und Änderungen an der Ladestation nur durch eine Elektrofachkraft.</li>
+				<li>Der Assistent zeigt die wichtigsten Einstellungen, die sich gegenüber der
+					Originalfirmware unterscheiden können: Schalter, Frontanzeige, Verriegelung, Schützüberwachung.</li>
+				<li>Bis zum Abschluss lädt die Ladestation nicht.</li>
+			</ul>
+			<label class="check"><input type="checkbox" checked=${read}
+				onChange=${(e) => { setRead(e.target.checked); wizSet('hinweise', e.target.checked); }} />
+				Gelesen und verstanden</label>`,
+		// 2 Modbus
+		() => html`
+			<p>Wallfree spricht immer die Schnittstelle von Tinkerforge WARP (HTTP und WebSocket, mit
+				Anmeldung). Damit arbeitet evcc mit der Vorlage <code>tinkerforge-warp-ws</code>.</p>
+			<p>Zusätzlich lässt sich Modbus TCP einschalten, wie bei den Ladestationen von wallbe bzw.
+				Compleo. Das brauchen nur Energiemanager, die die Wallbox über Modbus ansprechen (z. B. die
+				evcc-Vorlage <code>wallbe</code> oder Home Assistant).</p>
+			<label class="check"><input type="checkbox" checked=${modbus}
+				onChange=${(e) => { setModbus(e.target.checked); wizSet('modbus', e.target.checked); }} />
+				Modbus TCP wie wallbe/Compleo einschalten (Port 502)</label>
+			${modbus && html`<div class="wiz-note warn"><b>Achtung:</b> Modbus TCP kennt keine Anmeldung. Jedes
+				Gerät im Netz kann dann Ladestrom und Freigabe setzen und die Messwerte lesen. Nur in einem
+				vertrauenswürdigen Netz einschalten und nur, wenn der Energiemanager es braucht.</div>`}
+			<p class="muted msg">Entwurf: Modbus TCP ist in dieser Firmware noch nicht enthalten; die Auswahl
+				merkt sich nur dieser Browser.</p>`,
+		// 3 Schalter
+		() => html`
+			<p>So stehen Drehschalter und DIP-Schalter gerade (gelesen beim letzten Start):</p>
+			<div class="wiz-two"><${SwitchPicture} dip=${dip} rotary=${rotary} />
+				<div>${hints.length ? hints.map(([c, t]) => html`<div class=${'wiz-note ' + c}>${t}</div>`)
+					: html`<div class="wiz-note ok">Keine Auffälligkeiten.</div>`}
+					<p class="muted msg">Den Drehschalter nicht höher stellen, als Zuleitung, Absicherung,
+						Schütz und Ladekabel zulassen. Die Steuerung liest die Schalter nur beim Start: nach einer
+						Änderung neu starten.</p>
+					<div class="row"><button onClick=${() => restart(setMsg)}>Neu starten und Schalter einlesen</button></div>
+					<${Msg} m=${msg} /></div></div>
+			<table class="wiz-dip"><tr><th>DIP</th><th>Stellung</th><th>Wirkung, wenn an</th></tr>
+				${DIP_TEXT.map((t, i) => html`<tr class=${dipOn(i + 1) ? 'act' : ''}><td>D${i + 1}</td>
+					<td>${dip === undefined ? '–' : dipOn(i + 1) ? 'an' : 'aus'}</td><td>${t}</td></tr>`)}</table>
+			<h3>Typische Einstellungen</h3>
+			<table>${DIP_TYPICAL.map(([t, l]) => {
+				const mask = l.reduce((m, n) => m | (1 << (n - 1)), 0);
+				return html`<tr class=${dip === mask ? 'act' : ''}><td>${t}</td><td class="num">${l.map((n) => 'D' + n).join(', ')}
+					${dip === mask ? html` <b class="ok">✓</b>` : ''}</td></tr>`;
+			})}</table>`,
+		// 4 Frontanzeige
+		() => html`
+			<p>Der Leuchtring der wallbe Eco 2.0 hängt an drei Ausgängen der Steuerung. Für jede Farbe lässt
+				sich wählen, wann sie leuchtet.</p>
+			<div class="wiz-two"><div>
+				<table class="wiz-front">${FRONT.map(([farbe, out]) => {
+					const n = 'out_function_' + out.toLowerCase();
+					return html`<tr><td><i class="dot" style=${'background:' + FRONT.find((f) => f[1] === out)[3]}></i>
+						${farbe} <span class="muted">(${out})</span></td>
+						<td><${WizSelect} name=${n} value=${vals[n]} opts=${OUT_CODES} onSaved=${load} /></td></tr>`;
+				})}</table>
+				<div class="row actions"><button onClick=${applyWallbe}>Vorlage „wie wallbe Eco 2.0“</button></div>
+				<p class="muted msg">Grün: bereit (beim Start blinkend) · Blau: Fahrzeug lädt · Rot: Störung.</p>
+				<${Msg} m=${msg} /></div>
+				<div class="center"><${FrontRing} outputs=${vals.outputs} /><div class="muted msg">jetzt</div></div></div>`,
+		// 5 Verriegelung und Schuetz
+		() => html`
+			<h3>Rückmeldung der Verriegelung (Eingang LD)</h3>
+			${!dipOn(6) ? html`<p class="muted">D6 ist aus: die Rückmeldung wird nicht ausgewertet.</p>` : ''}
+			<${WizSelect} name="in_function_ld" value=${ld} opts=${IN_CODES} only=${[3, 22]} onSaved=${load} />
+			<p class="msg">wallbe-Ladestationen: <b>22 (Impuls)</b>. Der Motor meldet seine Stellung nur
+				mit einem kurzen Impuls während der Fahrt; mit 3 schlägt das Verriegeln fehl.</p>
+			<h3>Schützüberwachung</h3>
+			<${WizSelect} name="contactor_monitor" value=${vals.contactor_monitor} opts=${PARAM_OPTS.contactor_monitor} onSaved=${load} />
+			<p class="msg">Empfohlen: <b>1 – Spannung am Ladepunkt</b>. Erkennt ein verklebtes oder nicht
+				anziehendes Schütz und schaltet dann ab. „aus“ nur, wenn die Messleitung fehlt.</p>`,
+		// 6 Fertig
+		() => html`
+			<table>
+				<tr><td>Modbus TCP</td><td class="num">${modbus ? html`<span class="warn">ein</span>` : 'aus'}</td></tr>
+				<tr><td>Drehschalter</td><td class="num">${rotary === undefined ? '–' : rotary < 10 ? ROTARY_A[rotary] : 'ungültig'}</td></tr>
+				<tr><td>DIP an</td><td class="num">${dip === undefined ? '–' : dipText(dip)}</td></tr>
+				<tr><td>Frontanzeige</td><td class="num wrap">${FRONT.map(([f, o]) => f + ': ' + (OUT_CODES[vals['out_function_' + o.toLowerCase()]] || '–')).join(' · ')}</td></tr>
+				<tr><td>Eingang LD</td><td class="num">${IN_CODES[ld] || '–'}</td></tr>
+				<tr><td>Schützüberwachung</td><td class="num">${PARAM_OPTS.contactor_monitor[vals.contactor_monitor] || '–'}</td></tr>
+			</table>
+			${hints.some(([c]) => c !== 'ok') && html`<div class="wiz-note warn">Bei den Schaltern gibt es noch Hinweise (Schritt 3).</div>`}
+			<p>Alles lässt sich später unter Einstellungen ändern; den Assistenten startet man erneut unter System.</p>`,
+	];
+
+	return html`<${Card} title="Einrichtungsassistent">
+		<ol class="wiz-steps">${WIZ_STEPS.map((t, i) => html`<li class=${i === step ? 'sel' : i < step ? 'done' : ''}>
+			<button onClick=${() => (i <= step || canNext) && go(i)} disabled=${i > step && !canNext}><b>${i + 1}</b><span>${t}</span></button></li>`)}</ol>
+		<h3 class="wiz-title">${step + 1}. ${WIZ_STEPS[step]}</h3>
+		${body[step]()}
+		<div class="row actions wiz-nav">
+			${step > 0 && html`<button onClick=${() => go(step - 1)}>Zurück</button>`}
+			<span></span>
+			${!first && step < WIZ_STEPS.length - 1 && html`<button onClick=${() => { location.hash = '#/'; }}>Abbrechen</button>`}
+			${step < WIZ_STEPS.length - 1 ? html`<button class="primary" disabled=${!canNext} onClick=${() => go(step + 1)}>Weiter</button>`
+				: html`<button class="primary" onClick=${finish}>Einrichtung abschließen</button>`}
+		</div>
+	<//>
+	<p class="muted msg center">Entwurf zum Ansehen: Ladesperre bis zum Abschluss, Modbus und der Merker
+		„abgeschlossen“ sind noch nicht in der Firmware.</p>`;
+}
+
 // ------------------------------------------------------------ Rahmen
 
 // Bereich in der Adresse (#/einstellungen/mqtt): Zurueck-Taste und Lesezeichen
@@ -1478,7 +1709,9 @@ function Main() {
 	const [updating, setUpdating] = useState(false);
 	const [expert, setExpertState] = useState(loadExpert);
 	const setExpert = (on) => { saveExpert(on); setExpertState(on); };
-	const area = AREAS.some(([k]) => k === a) ? a : '';
+	const area = AREAS.some(([k]) => k === a) || a === 'einrichtung' ? a : '';
+	// Erster Aufruf nach dem Festlegen der Zugangsdaten: Einrichtungsassistent
+	useEffect(() => { if (!wizGet('fertig', false)) location.hash = '#/einrichtung'; }, []);
 	const dot = updating ? 'warn' : live.online ? 'ok' : live.online === false ? 'bad' : '';
 	const conn = updating ? 'Update läuft …' : live.online ? 'verbunden'
 		: live.online === false ? 'getrennt' : '…';
@@ -1493,7 +1726,8 @@ function Main() {
 				: live.online === false && html`<div class="banner bad">Verbindung zur Wallbox getrennt – angezeigte Werte sind nicht aktuell.</div>`}
 		</header>
 		<main class=${live.online === false && !updating ? 'offline' : ''}>
-			${area === 'status' ? html`<${Status} live=${live} expert=${expert} />`
+			${area === 'einrichtung' ? html`<${Wizard} live=${live} />`
+				: area === 'status' ? html`<${Status} live=${live} expert=${expert} />`
 				: area === 'einstellungen' ? html`<${Settings} sub=${sub} live=${live} expert=${expert} />`
 				: area === 'system' ? html`<${SystemPage} onBusy=${setUpdating} expert=${expert} setExpert=${setExpert} />`
 				: html`<${Overview} live=${live} />`}

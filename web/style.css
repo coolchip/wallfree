@@ -157,3 +157,35 @@ details.terms td:first-child { white-space: nowrap; vertical-align: top; }
 .sb-meter { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
 .sb-meter small { display: block; font-size: 12px; color: var(--muted); }
 .sb-meter b { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Einrichtungsassistent (Entwurf) */
+.wiz-steps { list-style: none; padding: 0; margin: 0 0 12px; display: flex; gap: 4px; flex-wrap: wrap; }
+.wiz-steps button { display: flex; align-items: center; gap: 6px; background: none; border: 1px solid var(--line); padding: 4px 10px 4px 4px; border-radius: 999px; font-size: 13px; }
+.wiz-steps b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--line); font-size: 12px; }
+.wiz-steps li.done b { background: var(--ok); color: #fff; }
+.wiz-steps li.sel button { border-color: var(--accent); }
+.wiz-steps li.sel b { background: var(--accent); color: #fff; }
+@media (max-width: 600px) { .wiz-steps li:not(.sel) span { display: none; } }
+.wiz-title { margin: 8px 0; font-size: 18px; }
+.card h3 { font-size: 15px; margin: 16px 0 6px; }
+.wiz-nav span { flex: 1 1 auto; }
+.wiz-note { margin: 8px 0; padding: 8px 10px; border-radius: 8px; border-left: 4px solid currentColor; font-size: 14px; }
+.wiz-note.warn { color: var(--fg); border-color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, var(--card)); }
+.wiz-note.bad { color: var(--fg); border-color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, var(--card)); }
+.wiz-note.ok { color: var(--fg); border-color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, var(--card)); }
+.wiz-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 700px) { .wiz-two { grid-template-columns: 1fr; } }
+.wiz-sw { width: 100%; max-width: 340px; display: block; margin: 0 auto; }
+.sw-body { fill: var(--bg); stroke: var(--line); stroke-width: 2; }
+.sw-knob { fill: #d33; }
+.sw-big { fill: #fff; font: 600 26px system-ui, sans-serif; text-anchor: middle; }
+.sw-cap { fill: var(--fg); font: 600 13px system-ui, sans-serif; text-anchor: middle; }
+.sw-sub { fill: var(--muted); font: 12px system-ui, sans-serif; text-anchor: middle; }
+.sw-lbl { fill: var(--fg); font: 12px system-ui, sans-serif; }
+.sw-slot { fill: var(--card); stroke: var(--line); }
+.sw-on { fill: var(--accent); }
+.sw-off { fill: var(--muted); }
+.wiz-ring { width: 150px; display: block; margin: 0 auto; }
+.ring-off { stroke: var(--line); }
+.wiz-dip td:first-child { width: 3em; }
+.wiz-front td:first-child { white-space: nowrap; }
