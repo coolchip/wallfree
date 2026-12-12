@@ -1078,7 +1078,7 @@ function SystemPage({ onBusy, expert, setExpert }) {
 		<${Msg} m=${msg} />
 	<//>
 	<${Card} title="Einrichtungsassistent">
-		<p class="msg">Führt durch Modbus, Schalter und Frontanzeige.</p>
+		<p class="msg">Führt durch Modbus, die Übernahme der bisherigen Einstellungen, Schalter und Frontanzeige.</p>
 		<div class="row actions"><button onClick=${() => { location.hash = '#/einrichtung'; }}>Assistent starten</button></div>
 	<//>
 	<${ViewCard} expert=${expert} setExpert=${setExpert} />
@@ -1468,7 +1468,7 @@ const wizSet = (k, v) => {
 	try { localStorage.setItem(WIZ_KEY, JSON.stringify(o)); } catch (e) { /* nur diese Sitzung */ }
 };
 
-const WIZ_STEPS = ['Hinweise', 'Modbus', 'Schalter', 'Frontanzeige', 'Fertig'];
+const WIZ_STEPS = ['Hinweise', 'Modbus', 'Bisherige Einstellungen', 'Schalter', 'Frontanzeige', 'Fertig'];
 
 // Kurzfassung der DIP-Wirkung (docs/hardware.md Abschnitt 3)
 const DIP_TEXT = ['Steckdose: Belastbarkeit des Ladekabels (PP) auswerten',
@@ -1544,6 +1544,20 @@ function WizSelect({ name, value, opts, onSaved, only }) {
 const FRONT = [['rot', 'ER', 0, '#e5484d'], ['blau', 'VR', 2, '#3b82f6'], ['grün', 'CR', 3, '#22c55e']];
 const FRONT_WALLBE = { out_function_er: 15, out_function_vr: 16, out_function_cr: 40 };
 
+// Einstellungen der Originalsteuerung (Sektor 3, SOLL-NVM-10). Entwurf: Beispielwerte, bis die
+// Firmware sie ueber HTTP liefert.
+const ORIG_ROWS = [
+	['out_function_er', 'Ausgang ER (Ring rot)'], ['out_function_lr', 'Ausgang LR'],
+	['out_function_vr', 'Ausgang VR (Ring blau)'], ['out_function_cr', 'Ausgang CR (Ring grün)'],
+	['in_function_ld', 'Eingang LD'], ['in_function_en', 'Eingang EN'], ['in_function_ml', 'Eingang ML'],
+	['in_function_xr', 'Eingang XR'], ['in_function_in', 'Eingang IN'],
+	['contactor_monitor', 'Schützüberwachung'],
+];
+const ORIG_EXAMPLE = { out_function_er: 15, out_function_lr: 29, out_function_vr: 16, out_function_cr: 40,
+	in_function_ld: 22, in_function_en: 1, in_function_ml: 4, in_function_xr: 2, in_function_in: 11,
+	contactor_monitor: 1 };
+const optText = (name, v) => v === undefined ? '–' : v + ' – ' + ((paramOpts(name) || [])[v] || '?');
+
 function FrontRing({ outputs }) {
 	const lit = FRONT.filter(([, , bit]) => (outputs >> bit) & 1);
 	const col = lit.length ? lit.map((f) => f[3]) : ['none'];
@@ -1573,6 +1587,11 @@ function Wizard({ live }) {
 		try { await post('/evse/params', FRONT_WALLBE); setMsg({ ok: true, text: 'Vorlage übernommen' }); load(); }
 		catch (e) { setMsg({ ok: false, text: e.message }); }
 	};
+	const importOrig = async () => {
+		try { await post('/evse/params', ORIG_EXAMPLE); setMsg({ ok: true, text: 'Bisherige Einstellungen übernommen' }); load(); }
+		catch (e) { setMsg({ ok: false, text: e.message }); }
+	};
+	const origDiff = ORIG_ROWS.filter(([n]) => vals[n] !== undefined && vals[n] !== ORIG_EXAMPLE[n]).length;
 	const setLdPulse = async () => {
 		try { await post('/evse/params', { in_function_ld: 22 }); setMsg({ ok: true, text: 'Eingang LD auf Impuls gestellt' }); load(); }
 		catch (e) { setMsg({ ok: false, text: e.message }); }
@@ -1587,7 +1606,7 @@ function Wizard({ live }) {
 			<ul>
 				<li>Anschluss und Änderungen an der Ladestation nur durch eine Elektrofachkraft.</li>
 				<li>Der Assistent zeigt die wichtigsten Einstellungen, die sich gegenüber der
-					Originalfirmware unterscheiden können: Modbus, Schalter und Frontanzeige.</li>
+					Originalfirmware unterscheiden können: Modbus, bisherige Einstellungen, Schalter und Frontanzeige.</li>
 				<li>Bis zum Abschluss lädt die Ladestation nicht.</li>
 			</ul>
 			<label class="check"><input type="checkbox" checked=${read}
@@ -1599,7 +1618,7 @@ function Wizard({ live }) {
 				Vorlage <code>tinkerforge-warp-ws</code>.</p>
 			<p>Zusätzlich lässt sich Modbus TCP einschalten, wie bei den Ladestationen von wallbe bzw.
 				Compleo. Das brauchst du nur, wenn du die Wallbox wie vorher über Modbus ansprechen möchtest
-				(z. B. mit der evcc-Vorlage <code>wallbe</code> oder Home Assistant mit Modbus-Verbindung).</p>
+				(z. B. mit der evcc-Vorlage <code>wallbe</code>, Home Assistant oder ioBroker mit Modbus-Verbindung).</p>
 			<label class="check"><input type="checkbox" checked=${modbus}
 				onChange=${(e) => { setModbus(e.target.checked); wizSet('modbus', e.target.checked); }} />
 				Modbus TCP wie wallbe/Compleo einschalten (Port 502)</label>
@@ -1608,7 +1627,27 @@ function Wizard({ live }) {
 				vertrauenswürdigen Netz einschalten und nur, wenn der Energiemanager es braucht.</div>`}
 			<p class="muted msg">Entwurf: Modbus TCP ist in dieser Firmware noch nicht enthalten; die Auswahl
 				merkt sich nur dieser Browser.</p>`,
-		// 3 Schalter
+		// 3 Bisherige Einstellungen
+		() => html`
+			<p>Die Originalsteuerung hat ihre Einstellungen in einem eigenen Speicherbereich abgelegt, den
+				Wallfree nicht überschreibt. Wallfree kann daraus übernehmen, wie Frontanzeige, Eingänge und
+				Schützüberwachung bisher eingestellt waren. Abweichungen sind hervorgehoben.</p>
+			<table class="wiz-front"><tr><th></th><th>bisher</th><th>jetzt</th></tr>
+				${ORIG_ROWS.map(([n, t]) => {
+					const diff = vals[n] !== undefined && vals[n] !== ORIG_EXAMPLE[n];
+					return html`<tr class=${diff ? 'act' : ''}><td>${t}</td><td>${optText(n, ORIG_EXAMPLE[n])}</td>
+						<td>${optText(n, vals[n])}</td></tr>`;
+				})}</table>
+			${origDiff ? html`<div class="row actions"><button class="primary" onClick=${importOrig}>Bisherige Einstellungen übernehmen</button></div>`
+				: html`<div class="wiz-note ok">Die Einstellungen entsprechen der Originalsteuerung.</div>`}
+			<${Msg} m=${msg} />
+			<p class="muted msg">Die Netzwerkeinstellungen (feste Adresse oder DHCP) kommen mit. Sie wirken
+				nach dem nächsten Neustart; die Ladestation ist dann wieder unter ihrer bisherigen Adresse
+				erreichbar. Findet Wallfree keine Einstellungen der Originalsteuerung (z. B. nach
+				einem Werksreset der Originalfirmware), entfällt dieser Schritt.</p>
+			<p class="muted msg">Entwurf: Die Spalte „bisher“ zeigt Beispielwerte; die Firmware liefert die
+				echten Werte noch nicht über die Weboberfläche.</p>`,
+		// 4 Schalter
 		() => html`
 			<p>So stehen Drehschalter und DIP-Schalter gerade (gelesen beim letzten Start):</p>
 			<div class="wiz-two"><${SwitchPicture} dip=${dip} rotary=${rotary} />
@@ -1629,7 +1668,7 @@ function Wizard({ live }) {
 				return html`<tr class=${dip === mask ? 'act' : ''}><td>${t}</td><td class="num">${l.map((n) => 'D' + n).join(', ')}
 					${dip === mask ? html` <b class="ok">✓</b>` : ''}</td></tr>`;
 			})}</table>`,
-		// 4 Frontanzeige
+		// 5 Frontanzeige
 		() => html`
 			<p>Der Leuchtring der wallbe Eco 2.0 hängt an drei Ausgängen der Steuerung. Für jede Farbe lässt
 				sich wählen, wann sie leuchtet.</p>
@@ -1644,7 +1683,7 @@ function Wizard({ live }) {
 				<p class="muted msg">Grün: bereit (beim Start blinkend) · Blau: Fahrzeug lädt · Rot: Störung.</p>
 				<${Msg} m=${msg} /></div>
 				<div class="center"><${FrontRing} outputs=${vals.outputs} /><div class="muted msg">jetzt</div></div></div>`,
-		// 5 Fertig
+		// 6 Fertig
 		() => html`
 			<table>
 				<tr><td>Modbus TCP</td><td class="num">${modbus ? html`<span class="warn">ein</span>` : 'aus'}</td></tr>
