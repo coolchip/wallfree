@@ -1078,7 +1078,7 @@ function SystemPage({ onBusy, expert, setExpert }) {
 		<${Msg} m=${msg} />
 	<//>
 	<${Card} title="Einrichtungsassistent">
-		<p class="msg">Führt durch Schalter, Frontanzeige, Verriegelung, Schützüberwachung und Modbus.</p>
+		<p class="msg">Führt durch Modbus, Schalter und Frontanzeige.</p>
 		<div class="row actions"><button onClick=${() => { location.hash = '#/einrichtung'; }}>Assistent starten</button></div>
 	<//>
 	<${ViewCard} expert=${expert} setExpert=${setExpert} />
@@ -1468,7 +1468,7 @@ const wizSet = (k, v) => {
 	try { localStorage.setItem(WIZ_KEY, JSON.stringify(o)); } catch (e) { /* nur diese Sitzung */ }
 };
 
-const WIZ_STEPS = ['Hinweise', 'Modbus', 'Schalter', 'Frontanzeige', 'Verriegelung und Schütz', 'Fertig'];
+const WIZ_STEPS = ['Hinweise', 'Modbus', 'Schalter', 'Frontanzeige', 'Fertig'];
 
 // Kurzfassung der DIP-Wirkung (docs/hardware.md Abschnitt 3)
 const DIP_TEXT = ['Steckdose: Belastbarkeit des Ladekabels (PP) auswerten',
@@ -1492,7 +1492,7 @@ function switchHints(dip, rotary, ld) {
 	if (on(2) && !on(1)) h.push(['warn', 'D2 wirkt nur zusammen mit D1.']);
 	if (on(3) && !(on(1) && on(2))) h.push(['warn', 'D3 wirkt nur zusammen mit D1 und D2.']);
 	if (on(6) && !on(4)) h.push(['warn', 'D6 (Rückmeldung) ohne D4 (Verriegelung) ist wirkungslos.']);
-	if (on(4) && on(6) && ld === 3) h.push(['warn', 'Bei wallbe-Ladestationen meldet der Verriegelungsmotor nur einen kurzen Impuls: Eingang LD auf „Impuls“ stellen (Schritt 5), sonst schlägt das Verriegeln fehl.']);
+	if (on(4) && on(6) && ld === 3) h.push(['warn', 'Bei wallbe-Ladestationen meldet der Verriegelungsmotor nur einen kurzen Impuls. Eingang LD steht auf „Dauersignal“, damit schlägt das Verriegeln fehl.', 'ld']);
 	if (on(4) && !on(1)) h.push(['warn', 'Verriegelung (D4) ohne Steckdose (D1): bei fest angeschlossenem Kabel meist nicht gewollt.']);
 	if (on(7) && on(10)) h.push(['ok', 'D7 und D10: evcc startet das Laden über den Ladestrom; der Schlüssel lädt unabhängig davon mit dem Höchststrom.']);
 	return h;
@@ -1573,6 +1573,10 @@ function Wizard({ live }) {
 		try { await post('/evse/params', FRONT_WALLBE); setMsg({ ok: true, text: 'Vorlage übernommen' }); load(); }
 		catch (e) { setMsg({ ok: false, text: e.message }); }
 	};
+	const setLdPulse = async () => {
+		try { await post('/evse/params', { in_function_ld: 22 }); setMsg({ ok: true, text: 'Eingang LD auf Impuls gestellt' }); load(); }
+		catch (e) { setMsg({ ok: false, text: e.message }); }
+	};
 	const finish = () => { wizSet('fertig', true); location.hash = '#/'; };
 
 	const body = [
@@ -1583,7 +1587,7 @@ function Wizard({ live }) {
 			<ul>
 				<li>Anschluss und Änderungen an der Ladestation nur durch eine Elektrofachkraft.</li>
 				<li>Der Assistent zeigt die wichtigsten Einstellungen, die sich gegenüber der
-					Originalfirmware unterscheiden können: Schalter, Frontanzeige, Verriegelung, Schützüberwachung.</li>
+					Originalfirmware unterscheiden können: Modbus, Schalter und Frontanzeige.</li>
 				<li>Bis zum Abschluss lädt die Ladestation nicht.</li>
 			</ul>
 			<label class="check"><input type="checkbox" checked=${read}
@@ -1591,11 +1595,11 @@ function Wizard({ live }) {
 				Gelesen und verstanden</label>`,
 		// 2 Modbus
 		() => html`
-			<p>Wallfree spricht immer die Schnittstelle von Tinkerforge WARP (HTTP und WebSocket, mit
-				Anmeldung). Damit arbeitet evcc mit der Vorlage <code>tinkerforge-warp-ws</code>.</p>
+			<p>Wallfree emuliert die Schnittstellensprache von Tinkerforge WARP. Unter evcc ist das die
+				Vorlage <code>tinkerforge-warp-ws</code>.</p>
 			<p>Zusätzlich lässt sich Modbus TCP einschalten, wie bei den Ladestationen von wallbe bzw.
-				Compleo. Das brauchen nur Energiemanager, die die Wallbox über Modbus ansprechen (z. B. die
-				evcc-Vorlage <code>wallbe</code> oder Home Assistant).</p>
+				Compleo. Das brauchst du nur, wenn du die Wallbox wie vorher über Modbus ansprechen möchtest
+				(z. B. mit der evcc-Vorlage <code>wallbe</code> oder Home Assistant mit Modbus-Verbindung).</p>
 			<label class="check"><input type="checkbox" checked=${modbus}
 				onChange=${(e) => { setModbus(e.target.checked); wizSet('modbus', e.target.checked); }} />
 				Modbus TCP wie wallbe/Compleo einschalten (Port 502)</label>
@@ -1608,7 +1612,8 @@ function Wizard({ live }) {
 		() => html`
 			<p>So stehen Drehschalter und DIP-Schalter gerade (gelesen beim letzten Start):</p>
 			<div class="wiz-two"><${SwitchPicture} dip=${dip} rotary=${rotary} />
-				<div>${hints.length ? hints.map(([c, t]) => html`<div class=${'wiz-note ' + c}>${t}</div>`)
+				<div>${hints.length ? hints.map(([c, t, fix]) => html`<div class=${'wiz-note ' + c}>${t}
+					${fix === 'ld' && html`<div class="row"><button onClick=${setLdPulse}>LD auf „Impuls“ stellen</button></div>`}</div>`)
 					: html`<div class="wiz-note ok">Keine Auffälligkeiten.</div>`}
 					<p class="muted msg">Den Drehschalter nicht höher stellen, als Zuleitung, Absicherung,
 						Schütz und Ladekabel zulassen. Die Steuerung liest die Schalter nur beim Start: nach einer
@@ -1639,26 +1644,13 @@ function Wizard({ live }) {
 				<p class="muted msg">Grün: bereit (beim Start blinkend) · Blau: Fahrzeug lädt · Rot: Störung.</p>
 				<${Msg} m=${msg} /></div>
 				<div class="center"><${FrontRing} outputs=${vals.outputs} /><div class="muted msg">jetzt</div></div></div>`,
-		// 5 Verriegelung und Schuetz
-		() => html`
-			<h3>Rückmeldung der Verriegelung (Eingang LD)</h3>
-			${!dipOn(6) ? html`<p class="muted">D6 ist aus: die Rückmeldung wird nicht ausgewertet.</p>` : ''}
-			<${WizSelect} name="in_function_ld" value=${ld} opts=${IN_CODES} only=${[3, 22]} onSaved=${load} />
-			<p class="msg">wallbe-Ladestationen: <b>22 (Impuls)</b>. Der Motor meldet seine Stellung nur
-				mit einem kurzen Impuls während der Fahrt; mit 3 schlägt das Verriegeln fehl.</p>
-			<h3>Schützüberwachung</h3>
-			<${WizSelect} name="contactor_monitor" value=${vals.contactor_monitor} opts=${PARAM_OPTS.contactor_monitor} onSaved=${load} />
-			<p class="msg">Empfohlen: <b>1 – Spannung am Ladepunkt</b>. Erkennt ein verklebtes oder nicht
-				anziehendes Schütz und schaltet dann ab. „aus“ nur, wenn die Messleitung fehlt.</p>`,
-		// 6 Fertig
+		// 5 Fertig
 		() => html`
 			<table>
 				<tr><td>Modbus TCP</td><td class="num">${modbus ? html`<span class="warn">ein</span>` : 'aus'}</td></tr>
 				<tr><td>Drehschalter</td><td class="num">${rotary === undefined ? '–' : rotary < 10 ? ROTARY_A[rotary] : 'ungültig'}</td></tr>
 				<tr><td>DIP an</td><td class="num">${dip === undefined ? '–' : dipText(dip)}</td></tr>
 				<tr><td>Frontanzeige</td><td class="num wrap">${FRONT.map(([f, o]) => f + ': ' + (OUT_CODES[vals['out_function_' + o.toLowerCase()]] || '–')).join(' · ')}</td></tr>
-				<tr><td>Eingang LD</td><td class="num">${IN_CODES[ld] || '–'}</td></tr>
-				<tr><td>Schützüberwachung</td><td class="num">${PARAM_OPTS.contactor_monitor[vals.contactor_monitor] || '–'}</td></tr>
 			</table>
 			${hints.some(([c]) => c !== 'ok') && html`<div class="wiz-note warn">Bei den Schaltern gibt es noch Hinweise (Schritt 3).</div>`}
 			<p>Alles lässt sich später unter Einstellungen ändern; den Assistenten startet man erneut unter System.</p>`,
