@@ -125,7 +125,7 @@ der Front.
 | ER | `out_function_er` | 15: Sammelstörung (Fehler oder Zustand E/F) |
 | LR | `out_function_lr` | 29: Verriegelung angefordert |
 | VR | `out_function_vr` | 16: Fahrzeug lädt (Zustand C oder D) |
-| CR | `out_function_cr` | 17: Ladesignal (PWM) an |
+| CR | `out_function_cr` | 40: bereit (A oder B ohne Fehler), beim Start blinkend |
 
 Es gibt 43 Funktionen, darunter Zustände des Fahrzeugs, Kabelklassen, einzelne Fehler und vier
 „Register-Ausgänge“, die sich über die Schnittstelle schalten lassen. Alle Codes:

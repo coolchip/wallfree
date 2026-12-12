@@ -362,7 +362,7 @@ Ende der Seite.
 | Funktion Ausgang ER (`out_function_er`) | 0..42 | 15 | Legt fest, wann der Digitalausgang ER schaltet. Werkseitig: bei Fehler (Code 15). Codes in [10.3](#103-ausgangsfunktionen). |
 | Funktion Ausgang LR (`out_function_lr`) | 0..42 | 29 | Wie oben für Ausgang LR. Werkseitig: Verriegelung angefordert (Code 29). |
 | Funktion Ausgang VR (`out_function_vr`) | 0..42 | 16 | Wie oben für Ausgang VR. Werkseitig: Fahrzeug lädt (Code 16). |
-| Funktion Ausgang CR (`out_function_cr`) | 0..42 | 17 | Wie oben für Ausgang CR. Werkseitig: Ladesignal an (Code 17). |
+| Funktion Ausgang CR (`out_function_cr`) | 0..42 | 40 | Wie oben für Ausgang CR. Werkseitig: beim Start blinkend, danach A oder B ohne Fehler (Code 40); in der wallbe Eco 2.0 leuchtet so der Ring grün, solange die Ladestation bereit ist. |
 | Funktion Eingang LD (`in_function_ld`) | 0..22 | 3 | Legt fest, was ein Signal am Digitaleingang LD bewirkt. Werkseitig: Rückmeldung der Steckerverriegelung (Code 3). Codes in [10.2](#102-eingangsfunktionen). |
 | Funktion Eingang EN (`in_function_en`) | 0..22 | 1 | Wie oben für Eingang EN. Werkseitig: Freigabe, solange der Eingang eingeschaltet ist (Code 1), z. B. für einen Schlüsselschalter. |
 | Funktion Eingang ML (`in_function_ml`) | 0..22 | 4 | Wie oben für Eingang ML. Werkseitig: manuelle Verriegelung (Code 4). |

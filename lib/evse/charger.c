@@ -14,7 +14,7 @@ void evse_config_defaults(struct evse_config *cfg)
 {
 	memset(cfg, 0, sizeof(*cfg));
 	cfg->rotary = 4;
-	/* E20: LD 3, EN 1, ML 4, XR 2, IN 11; ER 15, LR 29, VR 16, CR 17 */
+	/* E20: LD 3, EN 1, ML 4, XR 2, IN 11; ER 15, LR 29, VR 16; CR 40 (F40) */
 	cfg->din.code[EVSE_DIN_LD] = EVSE_IN_LD;
 	cfg->din.code[EVSE_DIN_EN] = EVSE_IN_EN;
 	cfg->din.code[EVSE_DIN_ML] = EVSE_IN_ML;
@@ -23,7 +23,7 @@ void evse_config_defaults(struct evse_config *cfg)
 	cfg->out_function[EVSE_DOUT_ER] = 15;
 	cfg->out_function[EVSE_DOUT_LR] = 29;
 	cfg->out_function[EVSE_DOUT_VR] = 16;
-	cfg->out_function[EVSE_DOUT_CR] = 17;
+	cfg->out_function[EVSE_DOUT_CR] = 40;
 	cfg->lock_pulse_ms = 500;
 	cfg->unlock_pulse_ms = 500;
 	cfg->lock_cycle_gap_ms = 2000;

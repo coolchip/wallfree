@@ -654,7 +654,7 @@ Codes nach Ist §12 und HB Tab. 8-3 (S. 50).
 
 | Kennung | Anforderung | Quelle |
 | --- | --- | --- |
-| SOLL-FN-10 | Alle Codes 0..42 werden unterstützt (Tabelle). Defaults: ER 15, LR 29, VR 16, CR 17. | E20, Ist §12 |
+| SOLL-FN-10 | Alle Codes 0..42 werden unterstützt (Tabelle). Defaults: ER 15, LR 29, VR 16, CR 40. | E20, F40, Ist §12 |
 | SOLL-FN-11 | Im sicheren Zustand behalten die Ausgänge ihre Funktion; ER (Default 15) zeigt den Fehler. | [ANN] |
 
 Prüfung Abschnitt 9: PC – Wahrheitstabelle jedes Ausgangscodes über alle Status- und
@@ -673,7 +673,7 @@ abgelehnt (E14). Namen sind Vorschläge (WARP-angelehnt, englisch).
 
 | Name | Einheit | Bereich | Default | P | Feld (Original) | B | Quelle |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `out_function_er` / `_lr` / `_vr` / `_cr` | Code | 0..42 | 15 / 29 / 16 / 17 | ja | 327 / 328 / 329 / 330 | ja | E20 |
+| `out_function_er` / `_lr` / `_vr` / `_cr` | Code | 0..42 | 15 / 29 / 16 / 40 | ja | 327 / 328 / 329 / 330 | ja | E20, F40 |
 | `in_function_ld` / `_en` / `_ml` / `_xr` / `_in` | Code | 0..22 | 3 / 1 / 4 / 2 / 11 | ja | 520 / 521 / 522 / 523 / 524 | ja | E15, E20 |
 | `lock_pulse` | ms | 100..3000 | 500 | ja | 525 | ja | Ist §9, HB S. 9 |
 | `unlock_pulse` | ms | 100..3000 | 500 | ja | 526 | ja | Ist §9 |
@@ -1154,6 +1154,7 @@ Projekt): [Architektur](architektur.md#2-entscheidungen).
 | F37 | Freigabe-Register (Original Feld 400) (2026-11-13) | entfällt mit `enable_register_default` | WARP kennt keine eigene Freigabe, nur Stromslots; das Gegenstück (Slot "Modbus TCP Freigabe") nutzen nur Modbus-Clients, Wallfree hat kein Modbus, evcc setzt nur `external`. Mit D10 gibt allein `external` > 0 frei. `available_register` und `pause_request` bleiben (F38) | SOLL-EN-01/03/12 |
 | F38 | D7, D10 und EN wie beim Original (2026-11-14) | bleiben, wie sie sind: Die Stromvorgabe der Schnittstelle wirkt immer (wie Original Feld 528), D10 macht sie zusätzlich zur Freigabe, D7 den Freigabe-Eingang EN; D7 und D10 zusammen sind ein ODER, der Schlüssel lädt dabei mit dem Höchststrom (SOLL-EN-13). Einstellung „Schlüssel ist Freigabe, evcc steuert darunter“: D7 an, D10 aus; „Schlüssel aus = evcc, an = volle Leistung“: D7 und D10 an. Verworfen: Vorgabe ohne D10 sperren, Zwangsladen über Code 19 statt D7+D10, eigener EN-Code für UND | Umrüster sollen ihre DIP-Schalter behalten können; beide Wünsche (Schlüssel als Freigabe, Schlüssel als Zwangsladen) sind damit möglich; im Original wirkte der Strom ebenfalls immer und D7+D10 war ein ODER | SOLL-EN-01/12/13, SOLL-CUR-04 |
 | F39 | Ungültig-Kennung eines einzelnen Zählerwerts (2026-11-14) | leert nur diesen Wert, der Satz gilt | ABB B23 am Testgerät liefert für die Einspeise-Energie `FF..FF` (Variante ohne getrennte Einspeisezählung); vorher wurde deshalb jeder Satz verworfen und der Zähler blieb in `error`. Werte außerhalb des Bereichs oder NaN deuten eher auf Übertragungs- oder Belegungsfehler und verwerfen den Satz weiter | SOLL-MTR-12/13 |
+| F40 | Werkseinstellung Ausgang CR (2026-12-12) | Code 40 (beim Start blinkend, danach „A oder B ohne Fehler“) statt 17 („Ladesignal an“) | In der wallbe Eco 2.0 treibt CR den grünen Leuchtring der Front (VR blau, ER rot). Mit 17 blieb der Ring im Leerlauf dunkel, ein Anwender meldete, die LED leuchte anders als vorher. Mit 40 gilt wie bei der wallbe-Werkseinstellung: grün bereit, blau lädt, rot Störung. Auf anderen Geräten ist CR frei belegbar | SOLL-FN-10, 10.1 |
 
 ### 15.2 Annahmen und offene Punkte
 

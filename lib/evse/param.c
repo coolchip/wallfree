@@ -165,7 +165,7 @@ static const struct evse_param params[] = {
 	{.name = "out_function_vr", .id = 329, .orig_field = 329, .unit = "", .kind = EVSE_PK_CONFIG,
 	 .min = 0, .max = 42, .def = 16, CF(out_function[EVSE_DOUT_VR]), .help = "Funktion Ausgang VR"},
 	{.name = "out_function_cr", .id = 330, .orig_field = 330, .unit = "", .kind = EVSE_PK_CONFIG,
-	 .min = 0, .max = 42, .def = 17, CF(out_function[EVSE_DOUT_CR]), .help = "Funktion Ausgang CR"},
+	 .min = 0, .max = 42, .def = 40, CF(out_function[EVSE_DOUT_CR]), .help = "Funktion Ausgang CR"},
 	{.name = "in_function_ld", .id = 520, .orig_field = 520, .unit = "", .kind = EVSE_PK_CONFIG,
 	 .min = 0, .max = 22, .def = 3, CF(din.code[EVSE_DIN_LD]), .check = chk_in_code,
 	 .help = "Funktion Eingang LD"},

@@ -58,10 +58,12 @@ ZTEST(evse_charger, test_basic_charge_cycle)
 	s.car = EVSE_CP_C;
 	zassert_true(sim_until_state(&s, EVSE_S6_CHARGING, 500) >= 0);
 	zassert_true(s.e.out.contactor);
-	/* Defaults: ER 15 aus, LR 29 aus (ohne D4 Wunsch "verriegeln" gesetzt), VR 16, CR 17 */
+	/* Defaults: ER 15 aus, LR 29 aus (ohne D4 Wunsch "verriegeln" gesetzt), VR 16 an,
+	 * CR 40 (F40: wie 9 "A oder B") beim Laden aus
+	 */
 	zassert_false(s.e.out.dout[EVSE_DOUT_ER]);
 	zassert_true(s.e.out.dout[EVSE_DOUT_VR]);
-	zassert_true(s.e.out.dout[EVSE_DOUT_CR]);
+	zassert_false(s.e.out.dout[EVSE_DOUT_CR]);
 	zassert_equal(s.e.out.led_mode[EVSE_LED_READY], EVSE_LEDM_ON);
 
 	/* SOLL-SM-62: Fahrzeug beendet -> sofort aus, PWM bleibt */
@@ -81,6 +83,7 @@ ZTEST(evse_charger, test_basic_charge_cycle)
 	sim_run(&s, 100);
 	zassert_equal(s.e.lock.state, EVSE_LOCK_UNLOCKED);
 	zassert_equal(s.e.out.led_mode[EVSE_LED_CONNECT], EVSE_LEDM_OFF, "SOLL-LED-03");
+	zassert_true(s.e.out.dout[EVSE_DOUT_CR], "CR 40: bereit (F40)");
 }
 
 ZTEST(evse_charger, test_selftest_once_per_plug)
