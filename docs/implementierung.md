@@ -14,7 +14,7 @@ Tests: [Test und Simulation](test-und-simulation.md).
 | API-Bausteine (`lib/api`) | fertig, PC-getestet |
 | Energiezähler (`lib/meter`, Zählerthread, nur Anzeige) | fertig, PC-getestet, in der Simulation Ende-zu-Ende und gegen evcc geprüft; Modbus-Anbindung auf UART4 auf dem Testgerät gegen eine Zähler-Nachbildung und einen echten ABB B23 (ohne Laststrom) geprüft |
 | MQTT-Client (`lib/api/mqtt.c`, `mqtt_task.c`) | fertig, PC-getestet, in der Simulation Ende-zu-Ende und auf dem Testgerät gegen Mosquitto geprüft |
-| Modbus TCP wie wallbe (`lib/api/modbus.c`, `modbus_task.c`, F41) | umgesetzt, PC-getestet, in der Simulation Ende-zu-Ende mit einem Modbus-Client; auf der Steuerung und mit evcc noch nicht geprüft |
+| Modbus TCP wie wallbe (`lib/api/modbus.c`, `modbus_task.c`, F41) | umgesetzt, PC-getestet, in der Simulation Ende-zu-Ende mit einem Modbus-Client und mit evcc 0.83 (Typ `wallbe`); auf der Steuerung noch nicht geprüft |
 | Anwendung (`app/`) | baut für `ev_cc_ac1` ohne Warnung; als PC-Simulation Ende-zu-Ende getestet; auf dem Testgerät unter Netzlast geprüft |
 | Weboberfläche (`web/`) | fertig (Bereiche, Verlauf, Auswahllisten, Begriffe), Browser-Durchlauf in der Simulation, auf dem Testgerät im Einsatz |
 | evcc-Anbindung | gegen die Simulation geprüft (evcc 0.317.2), gegen das Testgerät mit Prüfstecker und Schütz (Stufe C6), gegen das zweite Gerät mit Fahrzeug (Stufe D, evcc 0.317.2 und 0.319.0 mit Patch für die Wartezeit nach dem Ausschalten) |
@@ -419,5 +419,5 @@ ist (die Kommandos sind kurz; `reboot` und `bootloader` kehren sofort zurück).
 - Erreichbarkeit unter Verbindungsflut: mit 12 Netzkontexten und 1,5 s TIME_WAIT werden neue
   HTTP-Verbindungen abgewiesen, solange die Flut anhält (etwa 1 s danach wieder erreichbar).
 - Zephyr-Patches `0001`..`0003` bei Zephyr einreichen.
-- Modbus TCP auf der Steuerung und mit evcc (Vorlage `wallbe`) prüfen.
+- Modbus TCP auf der Steuerung prüfen, mit evcc (Typ `wallbe`) und einer Hausautomation.
 - Ziel von PE1 (F15). Das Relais C3/C4 schaltet PE2 zusammen mit C1/C2.

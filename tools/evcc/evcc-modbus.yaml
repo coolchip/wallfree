@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: Apache-2.0
+# evcc mit der Vorlage wallbe (Modbus TCP, F41) gegen die Wallfree-Simulation:
+#   scripts/sim-run.sh --http-port=8091 --dip=0x200   (D10 an, wie die Vorlage verlangt)
+#   modbus_enable einschalten, dann: scripts/evcc-sim.sh evcc/evcc:0.317.2 evcc-modbus.yaml
+# In der Simulation lauscht Modbus TCP auf 5020 (auf der Steuerung 502).
+# Neuere evcc-Versionen (z. B. 0.317.2) fuehren die Vorlage wallbe als phoenix-ev-eth aus und
+# verlangen dafuer ein Sponsoring-Token (sponsortoken: ...); ohne Token bricht evcc beim Start ab.
+
+network:
+  port: 7070
+
+interval: 5s
+
+log: info
+levels:
+  charger: debug
+
+site:
+  title: Wallfree-Simulation (Modbus)
+  meters:
+    grid: grid
+
+meters:
+  - name: grid
+    type: custom
+    power:
+      source: const
+      value: 0
+
+chargers:
+  - name: wallfree
+    type: template
+    template: wallbe
+    host: 127.0.0.1
+    port: 5020
+
+loadpoints:
+  - title: Wallfree
+    charger: wallfree
+    mode: now

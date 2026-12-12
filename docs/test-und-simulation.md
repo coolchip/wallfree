@@ -13,6 +13,7 @@ Steuerung läuft). Sie belegen nichts über die reale Hardware (Pegel, Zeiten, I
 | Netz-Lasttest | `scripts/net-load.py` gegen die Simulation (nur Skriptprüfung) und das Testgerät | auf dem Testgerät bestanden ([Implementierung](implementierung.md#prüfungen-auf-der-steuerung)) |
 | MQTT im LAN | Simulation gegen Mosquitto 2.1.2 im Heimnetz (von Hand, 2026-10-21) | Zustände, Zählerwerte (etwa 1/s), Ereignisse, Befehl Ladestrom, `online` true/false |
 | evcc | evcc 0.317.2 mit Vorlage `tinkerforge-warp-ws` gegen die Simulation | Laden, Aus/Sofort, Abstecken, Neustart; mit Zähler Leistung, Zählerstand, Phasenströme und -spannungen |
+| evcc über Modbus TCP | evcc 0.83 mit Typ `wallbe` gegen die Simulation (D10 an, Port 5020; `tools/evcc/evcc-modbus.yaml` für neuere Versionen mit Sponsoring-Token, dort läuft `wallbe` als `phoenix-ev-eth`) | Status A/B/C, Freigabe und 16 A beim Anstecken, Strom 10 A (528 = 100, Tastgrad 16,6 %), Modus Aus (Coil 400 = 0, Schütz aus) und wieder Sofort; Energie und Ströme nicht geprüft (evcc 0.83 liest sie bei `wallbe` nur mit Zähleroption) |
 
 ## PC-Tests
 
