@@ -128,7 +128,7 @@ const TERMS = [
 	['ER', 'Digitalausgang, werkseitig Fehler'],
 	['LR', 'Digitalausgang, werkseitig Verriegelungsanforderung'],
 	['VR', 'Digitalausgang, werkseitig Fahrzeug lädt (C oder D)'],
-	['CR', 'Digitalausgang, werkseitig PWM an'],
+	['CR', 'Digitalausgang, werkseitig bereit (A oder B ohne Fehler; grüner Ring der wallbe Eco 2.0)'],
 	['CP', 'Control Pilot: Signalleitung zum Fahrzeug; Status A kein Fahrzeug, B angeschlossen, C lädt, D lädt mit Belüftung, E Fehler, F nicht verfügbar'],
 	['PWM', 'Rechtecksignal auf CP; der Tastgrad gibt dem Fahrzeug den erlaubten Strom vor'],
 	['PP', 'Proximity Pilot: Widerstand im Stecker, kodiert die Belastbarkeit des Ladekabels'],
