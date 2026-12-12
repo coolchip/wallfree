@@ -1456,9 +1456,9 @@ function Settings({ sub, live, expert }) {
 
 // ------------------------------------------------------------ Einrichtungsassistent (Entwurf)
 
-// Entwurf zum Ansehen: Die Firmware kennt weder den Merker "Einrichtung abgeschlossen" noch den
-// Modbus-Parameter; beides merkt sich vorerst der Browser. Alle anderen Schritte schreiben die
-// vorhandenen Parameter der Steuerung.
+// Entwurf zum Ansehen: Die Firmware kennt den Merker "Einrichtung abgeschlossen" noch nicht; den
+// merkt sich vorerst der Browser. Alle Schritte schreiben die Parameter der Steuerung (Modbus:
+// Systemparameter modbus_enable, wirkt sofort).
 const WIZ_KEY = 'wallfree.einrichtung';
 const wizGet = (k, d) => { try { return JSON.parse(localStorage.getItem(WIZ_KEY))[k] ?? d; } catch (e) { return d; } };
 const wizSet = (k, v) => {
@@ -1573,7 +1573,18 @@ function Wizard({ live }) {
 	const [step, setStep] = useState(0);
 	const [vals, setVals] = useState({});
 	const [read, setRead] = useState(wizGet('hinweise', false));
-	const [modbus, setModbus] = useState(wizGet('modbus', false));
+	const [modbus, setModbus] = useState(null); // null = noch nicht gelesen
+	useEffect(() => {
+		api('/system/config').then((c) => setModbus(!!c.saved.modbus_enable)).catch(() => {});
+	}, []);
+	const setModbusOn = async (on) => {
+		if (on && !confirm(MODBUS_WARN)) return;
+		try {
+			await post('/system/config', { modbus_enable: on });
+			setModbus(on);
+			setMsg({ ok: true, text: on ? 'Modbus TCP eingeschaltet' : 'Modbus TCP ausgeschaltet' });
+		} catch (e) { setMsg({ ok: false, text: e.message }); }
+	};
 	const [msg, setMsg] = useState(null);
 	const load = () => api('/evse/params').then(setVals).catch(() => { /* Verbindung zeigt der Kopf */ });
 	useEvery(load, 2000);
@@ -1619,14 +1630,14 @@ function Wizard({ live }) {
 			<p>Zusätzlich lässt sich Modbus TCP einschalten, wie bei den Ladestationen von wallbe bzw.
 				Compleo. Das brauchst du nur, wenn du die Wallbox wie vorher über Modbus ansprechen möchtest
 				(z. B. mit der evcc-Vorlage <code>wallbe</code>, Home Assistant oder ioBroker mit Modbus-Verbindung).</p>
-			<label class="check"><input type="checkbox" checked=${modbus}
-				onChange=${(e) => { setModbus(e.target.checked); wizSet('modbus', e.target.checked); }} />
+			<label class="check"><input type="checkbox" checked=${!!modbus} disabled=${modbus === null}
+				onChange=${(e) => setModbusOn(e.target.checked)} />
 				Modbus TCP wie wallbe/Compleo einschalten (Port 502)</label>
 			${modbus && html`<div class="wiz-note warn"><b>Achtung:</b> Modbus TCP kennt keine Anmeldung. Jedes
 				Gerät im Netz kann dann Ladestrom und Freigabe setzen und die Messwerte lesen. Nur in einem
 				vertrauenswürdigen Netz einschalten und nur, wenn der Energiemanager es braucht.</div>`}
-			<p class="muted msg">Entwurf: Modbus TCP ist in dieser Firmware noch nicht enthalten; die Auswahl
-				merkt sich nur dieser Browser.</p>`,
+			<${Msg} m=${msg} />
+			<p class="muted msg">Wirkt sofort; später änderbar unter Einstellungen → Modbus.</p>`,
 		// 3 Bisherige Einstellungen
 		() => html`
 			<p>Die Originalsteuerung hat ihre Einstellungen in einem eigenen Speicherbereich abgelegt, den
@@ -1708,7 +1719,7 @@ function Wizard({ live }) {
 				: html`<button class="primary" onClick=${finish}>Einrichtung abschließen</button>`}
 		</div>
 	<//>
-	<p class="muted msg center">Entwurf zum Ansehen: Ladesperre bis zum Abschluss, Modbus und der Merker
+	<p class="muted msg center">Entwurf zum Ansehen: Ladesperre bis zum Abschluss und der Merker
 		„abgeschlossen“ sind noch nicht in der Firmware.</p>`;
 }
 
