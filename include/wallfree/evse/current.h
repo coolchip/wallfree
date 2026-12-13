@@ -29,6 +29,7 @@ struct evse_current_in {
 	bool pwm5_request;     /**< Schnittstelle (Original 401) */
 	bool pause_input;      /**< Eingang Code 20 */
 	bool pause_request;    /**< Schnittstelle (Original 468) */
+	bool pause_setup;      /**< Einrichtung nicht abgeschlossen (SOLL-SETUP-02) */
 };
 
 struct evse_current_out {

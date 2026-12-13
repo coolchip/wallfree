@@ -209,3 +209,38 @@ ZTEST(evse_persist, test_import_refused)
 	zassert_equal(evse_import_orig(&s.e, &fo.fl, &n, s.now, report, NULL), EVSE_IMP_E_ORIG);
 	zassert_equal(s.e.cfg.lock_pulse_ms, 500);
 }
+
+static int32_t seen[1000];
+static bool seen_stored[1000];
+static int visits;
+
+static void visit(void *ctx, const struct evse_param *p, int32_t value, bool st)
+{
+	ARG_UNUSED(ctx);
+	seen[p->orig_field] = value;
+	seen_stored[p->orig_field] = st;
+	visits++;
+}
+
+ZTEST(evse_persist, test_orig_values)
+{
+	/* SOLL-SETUP-03: ansehen ohne Aenderung, auch waehrend des Ladens */
+	orig_image_init(fo.mem);
+	orig_image_add(fo.mem, 525, 1500);
+	orig_image_add(fo.mem, 409, 0x0301); /* 1-Byte-Feld: unteres Byte */
+	orig_image_add(fo.mem, 327, 15);
+	sim_start(&s);
+	visits = 0;
+	zassert_equal(evse_orig_values(&fo.fl, visit, NULL), 15);
+	zassert_equal(visits, 15);
+	zassert_equal(seen[525], 1500);
+	zassert_true(seen_stored[525]);
+	zassert_equal(seen[409], 1);
+	zassert_equal(seen[327], 15);
+	zassert_equal(seen[328], 0);
+	zassert_false(seen_stored[328], "nicht gespeichert = 0");
+	zassert_equal(s.e.cfg.lock_pulse_ms, 500, "nichts uebernommen");
+	zassert_equal(fo.bytes + fo.erases, 0);
+	fo.mem[0] = 0xEE;
+	zassert_equal(evse_orig_values(&fo.fl, visit, NULL), EVSE_IMP_E_ORIG);
+}

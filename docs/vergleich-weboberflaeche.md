@@ -85,6 +85,7 @@ Messwerte und Zähler der Abfragen zeigt **Status → Zähler** (Expertenansicht
 
 | Seite | Inhalt |
 | --- | --- |
+| Einrichtungsassistent | nach dem ersten Anmelden: Modbus, Übernahme der bisherigen Einstellungen, Schalter, Frontanzeige; bis zum Abschluss kein Laden |
 | Status → Verlauf | Leistung, erlaubter Strom und Zustand in 10-Minuten-Mitteln über 48 h |
 | Status → Verbindungen | Netzwerk, Uhrzeit, MQTT, Zähler und Prozessortemperatur auf einen Blick |
 | Status → Ladestrom | alle Grenzen des Ladestroms und welche gerade gilt (Expertenansicht) |

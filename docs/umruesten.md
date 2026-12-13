@@ -44,14 +44,17 @@ einfache Webseite annimmt. Er bleibt beim Umrüsten unverändert und ist auch de
    (siehe [Bedienungsanleitung, Abschnitt 2](anleitung/weboberflaeche.md#2-voraussetzungen-und-aufruf)).
 5. Anmelden mit `admin` / `wallfree` und neue Zugangsdaten vergeben
    ([Abschnitt 3 der Anleitung](anleitung/weboberflaeche.md#3-erste-anmeldung)).
-6. **Bei einer wallbe-Ladestation:** Die Verriegelung meldet gepulst. Unter Einstellungen →
-   Laden (Expertenansicht) die Funktion des Eingangs **LD auf 22** stellen und speichern. Ab Werk
-   steht sie auf 3; dann schlägt das Verriegeln fehl.
-7. DIP-Schalter, Drehschalter und Status prüfen, erst dann ein Fahrzeug anschließen.
+6. Den **Einrichtungsassistenten** durchgehen, ohne angestecktes Fahrzeug
+   ([Abschnitt 3.1 der Anleitung](anleitung/weboberflaeche.md#31-einrichtungsassistent)). Er
+   übernimmt auf Wunsch die bisherigen Einstellungen (bei einer wallbe-Ladestation unter
+   anderem den gepulsten Eingang LD, ohne den das Verriegeln fehlschlägt, und die Frontanzeige),
+   zeigt die Stellung der Schalter und schaltet bei Bedarf Modbus TCP ein. Bis zum Abschluss lädt
+   die Ladestation nicht.
+7. Status prüfen, erst dann ein Fahrzeug anschließen.
 
 Die Einstellungen der Originalfirmware bleiben im Flash erhalten; Wallfree speichert seine
-eigenen in einem anderen Bereich. Die Konsole der Weboberfläche (System, Expertenansicht) hat einen
-Befehl `import-original`, der sie übernimmt (auf einer Steuerung geprüft).
+eigenen in einem anderen Bereich. Übernehmen lassen sie sich im Assistenten oder mit dem Befehl
+`import-original` in der Konsole der Weboberfläche (System, Expertenansicht).
 
 Spätere Updates von Wallfree laufen über die eigene Weboberfläche
 ([Abschnitt 8.1 der Anleitung](anleitung/weboberflaeche.md#81-firmware-update)).

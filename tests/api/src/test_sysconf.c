@@ -48,7 +48,7 @@ ZTEST(api_sysconf, test_defaults_and_json)
 			       "\"mqtt_user\":\"\",\"mqtt_password\":null,\"mqtt_prefix\":\"\","
 			       "\"mqtt_interval\":1,\"mqtt_commands\":false,\"mqtt_discovery\":true,"
 			       "\"ntp_enable\":true,"
-			       "\"ntp_server\":\"\",\"mcu_temp_offset\":0,\"modbus_enable\":false}");
+			       "\"ntp_server\":\"\",\"mcu_temp_offset\":0,\"modbus_enable\":false,\"setup_done\":false}");
 	zassert_is_null(wf_sys_check(&c));
 	for (size_t i = 0; i < wf_sys_count(); i++) {
 		const struct wf_syspar *p = wf_sys_at(i);

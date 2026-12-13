@@ -84,6 +84,33 @@ Steuerung dieses Gerät für 10 Sekunden, bei weiteren Fehlversuchen jeweils dop
 bis höchstens 5 Minuten. Während der Sperre wird auch das richtige Passwort abgewiesen
 (Meldung „zu viele Fehlversuche“). Andere Geräte sind nicht betroffen.
 
+### 3.1 Einrichtungsassistent
+
+Nach dem Festlegen der Zugangsdaten öffnet die Oberfläche den **Einrichtungsassistenten**. Er
+führt durch die Einstellungen, die sich gegenüber der Originalfirmware unterscheiden können.
+**Bis zum Abschluss lädt die Ladestation nicht**, auch nicht mit dem Schlüsselschalter. Solange
+die Einrichtung offen ist, weist eine Leiste oben auf jeder Seite darauf hin.
+
+1. **Hinweise:** lesen und „Gelesen und verstanden“ ankreuzen.
+2. **Modbus:** Modbus TCP wie bei wallbe/Compleo bei Bedarf einschalten
+   ([7.4](#74-modbus)).
+3. **Bisherige Einstellungen:** Die Seite zeigt, wie Frontanzeige, Eingänge,
+   Schützüberwachung und Netzwerk unter der Originalfirmware eingestellt waren, und hebt
+   Abweichungen hervor. **Bisherige Einstellungen übernehmen** übernimmt sie (dazu auch die
+   Verriegelungszeiten); das geht nur ohne angestecktes Fahrzeug. Eine bisherige feste
+   IP-Adresse wirkt nach dem nächsten Neustart. Findet die Steuerung keine Einstellungen der
+   Originalfirmware, entfällt der Schritt.
+4. **Schalter:** Bild von Drehschalter und DIP-Schaltern mit Hinweisen zu widersprüchlichen
+   Stellungen und typischen Einstellungen. Die Steuerung liest die Schalter nur beim Start.
+5. **Frontanzeige:** wann die Farben des Leuchtrings leuchten; die Vorlage „wie wallbe Eco 2.0“
+   stellt grün = bereit, blau = lädt, rot = Störung ein.
+6. **Fertig:** Zusammenfassung; **Einrichtung abschließen** gibt das Laden frei.
+
+Jeder Schritt speichert sofort. Unter **System → Einrichtungsassistent** lässt sich der
+Assistent später erneut aufrufen; das Laden bleibt dann erlaubt. Nach einem Werksreset beginnt
+die Einrichtung von vorn. Wer von einer älteren Wallfree-Version ohne Assistent aktualisiert,
+muss die Einrichtung nicht wiederholen.
+
 ## 4 Aufbau der Oberfläche
 
 ![Kopfzeile und Übersicht](bilder/uebersicht.png)
@@ -536,6 +563,8 @@ Zählereinstellungen wirken. Ein laufender Ladevorgang wird vorher geordnet been
 lädt nach etwa 25 Sekunden neu. Der Verlauf beginnt danach leer, das Ereignisprotokoll bleibt;
 alle Einstellungen bleiben erhalten.
 
+**Einrichtungsassistent:** ruft den Assistenten erneut auf ([3.1](#31-einrichtungsassistent)).
+
 **Ansicht:** Das Kästchen **Expertenansicht** schaltet die zusätzlichen Seiten und Werte ein
 (Abschnitt 4). Ab Werk ist es aus. Die Wahl speichert der Browser, nicht die Steuerung; ein
 anderes Gerät zeigt also wieder die einfache Ansicht, bis man sie dort umschaltet.
@@ -606,6 +635,7 @@ Ist die Weboberfläche nicht erreichbar, führt der Reset-Taster zum Bootloader
 | Anzeige „getrennt“, Inhalt grau | Verbindung unterbrochen (WLAN, Netz, Steuerung startet neu). Die Seite verbindet sich selbst neu. |
 | Anmeldung wird immer wieder abgefragt | Falsche Zugangsdaten. Der Browser schickt nach einer Änderung manchmal noch die alten: neuen Tab oder privates Fenster öffnen. |
 | „zu viele Fehlversuche“ | Sperre nach falschen Anmeldungen ([Abschnitt 3](#3-erste-anmeldung)). Warten (höchstens 5 Minuten) und dann richtig anmelden. Auch Programme mit veralteten Zugangsdaten (z. B. ein Energiemanagement) lösen die Sperre aus; dort die Zugangsdaten anpassen. |
+| Fahrzeug lädt nicht, Leiste „Einrichtung nicht abgeschlossen“ | Einrichtungsassistenten durchgehen und abschließen ([3.1](#31-einrichtungsassistent)). |
 | Fahrzeug lädt nicht | Übersicht: Statusleiste, Auswahl unter dem Ring (steht sie auf „Aus“?) und Zeile unter dem Ring („Laden gesperrt“) prüfen; Status › Fehler. Bei „Wartet auf Freigabe“ fehlt die Freigabe ([10.4](#104-freigabe-und-verfügbarkeit)). |
 | Zähler „gestört“ | [7.5](#75-zähler) |
 | Firmware-Update fehlgeschlagen | Unter System steht „Letztes Update: fehlgeschlagen“; es läuft die bisherige Firmware. Update wiederholen, vorher evcc und andere Abfragen anhalten. Steht die Steuerung danach im Update-Betrieb (alle LEDs der Steuerung an oder blinkend, Weboberfläche nicht erreichbar), alle Abfragen der Wallbox anhalten, die Seite des Bootloaders unter der bisherigen Adresse oder unter 192.168.0.8 öffnen und die Datei dort hochladen ([8.1](#81-firmware-update); Schritt für Schritt: [Rettungsweg](../umruesten.md#5-rettungsweg-steuerung-wartet-im-bootloader)). |

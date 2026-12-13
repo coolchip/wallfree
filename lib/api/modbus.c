@@ -178,6 +178,10 @@ uint16_t wf_mb_read_reg(struct wf_mb_state *s, const struct evse *e, evse_ms_t n
 	sync(s, e);
 	switch (a) {
 	case 100:
+		/* F36 wie WARP: C ohne erlaubten Strom als B (Fahrzeug in C1, Schuetz offen) */
+		if (e->status == EVSE_CP_C && evse_allowed_current(e) <= 0) {
+			return 'B';
+		}
 		return (uint16_t)('A' + e->status);
 	case 101:
 		return (uint16_t)(int16_t)e->pp.cable_a;

@@ -290,6 +290,18 @@ int storage_import_orig(evse_import_report_t report, void *ctx)
 	return r;
 }
 
+int storage_orig_values(evse_orig_visit_t visit, void *ctx)
+{
+	if (fa_orig == NULL) {
+		return NVM_E_STATE;
+	}
+	k_mutex_lock(&nvm_mtx, K_FOREVER);
+	int r = evse_orig_values(&fl_orig, visit, ctx);
+
+	k_mutex_unlock(&nvm_mtx);
+	return r;
+}
+
 void storage_get_status(struct storage_status *st)
 {
 	k_mutex_lock(&nvm_mtx, K_FOREVER);

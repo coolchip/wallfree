@@ -93,7 +93,7 @@ curl('/credentials', { user: USER, password: PASS });
 cred = [USER, PASS];
 
 // Zaehler einrichten, Neustart (Simulation startet sich selbst neu)
-curl('/system/config', { meter_type: 2, net_hostname: 'wallfree-garage' });
+curl('/system/config', { meter_type: 2, net_hostname: 'wallfree-garage', setup_done: true });
 curl('/system/restart', {});
 await sleep(8000);
 

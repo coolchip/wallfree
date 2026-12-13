@@ -693,6 +693,120 @@ static void system_config(struct http_client_ctx *client, struct res *r,
 	respond_json(rsp, HTTP_200_OK, &b);
 }
 
+/* SOLL-SETUP-03: Einstellungen der Originalsteuerung (Sektor 3) ansehen und uebernehmen */
+struct orig_ctx {
+	struct wf_jbuf *b;
+	bool first;
+	uint16_t rejected;
+};
+
+static void orig_visit(void *ctx, const struct evse_param *p, int32_t value, bool stored)
+{
+	struct orig_ctx *c = ctx;
+
+	ARG_UNUSED(stored);
+	wf_jb_key(c->b, p->name, c->first);
+	wf_jb_int(c->b, value);
+	c->first = false;
+}
+
+static void orig_report(void *ctx, uint16_t field, const char *name, int32_t value,
+			enum evse_import_result res, int err)
+{
+	struct orig_ctx *c = ctx;
+
+	ARG_UNUSED(field);
+	ARG_UNUSED(value);
+	if (res == EVSE_IMP_REJECTED || res == EVSE_IMP_NOT_SAVED) {
+		wf_jb_key(c->b, name, c->first);
+		wf_jb_str(c->b, res == EVSE_IMP_REJECTED ? evse_param_strerror(err)
+							 : "Speichern fehlgeschlagen");
+		c->first = false;
+		c->rejected++;
+	}
+}
+
+static void net_json(struct wf_jbuf *b, const struct wf_sysconf *c)
+{
+	char a[16];
+
+	wf_jb_raw(b, c->dhcp ? "{\"net_dhcp\":true" : "{\"net_dhcp\":false");
+	wf_ipv4_format(c->ip, a);
+	wf_jb_key(b, "net_ip", false);
+	wf_jb_str(b, a);
+	wf_ipv4_format(c->netmask, a);
+	wf_jb_key(b, "net_netmask", false);
+	wf_jb_str(b, a);
+	wf_ipv4_format(c->gateway, a);
+	wf_jb_key(b, "net_gateway", false);
+	wf_jb_str(b, a);
+	wf_jb_raw(b, "}");
+}
+
+static void system_original(struct http_client_ctx *client, struct res *r,
+			    struct http_response_ctx *rsp)
+{
+	ARG_UNUSED(r);
+	struct wf_jbuf b;
+	struct orig_ctx c = {.b = &b, .first = true};
+	const char *err;
+	int n;
+
+	wf_jb_init(&b, out, sizeof(out));
+	if (client->method == HTTP_POST) {
+		wf_jb_raw(&b, "{\"rejected\":{");
+		n = storage_import_orig(orig_report, &c);
+		if (n == EVSE_IMP_E_UNSAFE) {
+			respond_error(rsp, HTTP_409_CONFLICT, "nur ohne Fahrzeug (sicherer Zustand)");
+			return;
+		}
+		if (n == EVSE_IMP_E_ORIG || n == NVM_E_STATE) {
+			respond_error(rsp, HTTP_404_NOT_FOUND, "keine Einstellungen der Originalsteuerung");
+			return;
+		}
+		if (n < 0) {
+			respond_error(rsp, HTTP_500_INTERNAL_SERVER_ERROR, "Lesen fehlgeschlagen");
+			return;
+		}
+		wf_jb_raw(&b, "},\"imported\":");
+		wf_jb_int(&b, n - c.rejected);
+		/* Netzwerk: wirkt nach Neustart */
+		int nn = netcfg_import_orig(storage_orig_lookup, NULL, &err);
+
+		wf_jb_key(&b, "network", false);
+		if (nn < 0) {
+			wf_jb_str(&b, err);
+		} else {
+			wf_jb_int(&b, nn);
+		}
+		wf_jb_raw(&b, netcfg_restart_required() ? ",\"restart_required\":true}"
+							 : ",\"restart_required\":false}");
+		LOG_INF("Einstellungen der Originalsteuerung uebernommen (%d, Netz %d)", n, nn);
+		respond_json(rsp, HTTP_200_OK, &b);
+		return;
+	}
+	wf_jb_raw(&b, "{\"params\":{");
+	n = storage_orig_values(orig_visit, &c);
+	if (n < 0) {
+		wf_jb_init(&b, out, sizeof(out));
+		wf_jb_raw(&b, n == NVM_E_IO ? "{\"available\":false,\"error\":\"Lesen fehlgeschlagen\"}"
+					    : "{\"available\":false}");
+		respond_json(rsp, HTTP_200_OK, &b);
+		return;
+	}
+	struct wf_sysconf net;
+
+	wf_jb_raw(&b, "},\"network\":");
+	if (netcfg_orig_preview(storage_orig_lookup, NULL, &net, &err) < 0) {
+		wf_jb_raw(&b, "null,\"network_error\":");
+		wf_jb_str(&b, err);
+	} else {
+		net_json(&b, &net);
+	}
+	wf_jb_raw(&b, ",\"available\":true}");
+	respond_json(rsp, HTTP_200_OK, &b);
+}
+
 static void system_config_info(struct http_client_ctx *client, struct res *r,
 			       struct http_response_ctx *rsp)
 {
@@ -865,6 +979,8 @@ JSON_RESOURCE(system_config_r, "/system/config", BIT(HTTP_GET) | BIT(HTTP_POST),
 	      false, 512);
 JSON_RESOURCE(system_config_info_r, "/system/config_info", BIT(HTTP_GET), system_config_info,
 	      false, 0);
+JSON_RESOURCE(system_original_r, "/system/original", BIT(HTTP_GET) | BIT(HTTP_POST),
+	      system_original, false, 16);
 JSON_RESOURCE(system_restart_r, "/system/restart", BIT(HTTP_POST), system_restart, false, 16);
 JSON_RESOURCE(system_update_r, "/system/update", BIT(HTTP_POST), system_update, false, 16);
 

@@ -7,7 +7,7 @@ Originalverhalten steht in der [Ladeautomat-Spezifikation](../../wallbe2/docs/la
 Sie ist **kein Sicherheitsnachweis**. Weder bestandene Tests noch diese Spezifikation
 belegen elektrische Sicherheit oder Eignung für den Ladebetrieb.
 
-Die Fragen F1..F41 sind entschieden (F19 entfallen mit F37, F32 durch SOLL-TIME ersetzt) ([Abschnitt 15](#15-entscheidungen-und-offene-punkte)).
+Die Fragen F1..F42 sind entschieden (F19 entfallen mit F37, F32 durch SOLL-TIME ersetzt) ([Abschnitt 15](#15-entscheidungen-und-offene-punkte)).
 Umsetzungsstand und Festlegungen im Detail: [Implementierung](implementierung.md).
 
 ## Lesehilfe
@@ -410,7 +410,7 @@ Das entspricht der Stromkette des Originals (Ist §6) und dem Slot-Modell von WA
 | Kennung | Anforderung | Quelle |
 | --- | --- | --- |
 | SOLL-CUR-10 | `I` = min(aktive Slots). | Ist §6 |
-| SOLL-CUR-11 | **Stromsperre**, wenn `I` < 6000 mA, oder Eingang Code 20 (Pause) aktiv, oder Pause-Anforderung der Schnittstelle (Original Feld 468) gesetzt. Stromsperre -> CP +12 V DC, kein Schütz (geordnetes Ende, Rang 8). 5100..5999 mA werden **nicht** als Tastgrad < 10 % ausgegeben. | E19, Ist §6 Schritt 9/10 |
+| SOLL-CUR-11 | **Stromsperre**, wenn `I` < 6000 mA, oder Eingang Code 20 (Pause) aktiv, oder Pause-Anforderung der Schnittstelle (Original Feld 468) gesetzt, oder die Einrichtung nicht abgeschlossen (SOLL-SETUP-02). Stromsperre -> CP +12 V DC, kein Schütz (geordnetes Ende, Rang 8). 5100..5999 mA werden **nicht** als Tastgrad < 10 % ausgegeben. | E19, Ist §6 Schritt 9/10 |
 | SOLL-CUR-12 | **5-%-Modus** (Drehschalter 0, Schnittstellen-Anforderung Original Feld 401, oder Eingang Code 7): ist keine Stromsperre aktiv, wird Tastgrad **50 Promille** ausgegeben; das Schütz schließt in diesem Modus nie; Status "digitale Kommunikation nicht verfügbar". Die Stromslots sind wirkungslos. **[ABW]** Original: unerreichbar, CCR 1000. | E6, HB S. 39 |
 | SOLL-CUR-13 | Plausibilität: Ein berechnetes `I` > `hardware` oder > 80000 mA ist ein interner Fehler (Klasse P, ERR-INTERNAL) mit Sofortabschaltung. Konstruktionsbedingt darf das nie auftreten. | E5 |
 | SOLL-CUR-14 | Schreibzugriffe auf Strom-Slots: zulässig 0 oder 6000..80000 mA; andere Werte werden **mit Fehlermeldung abgelehnt**. Ein Wert über dem aktuellen `hardware`-Grenzwert wird angenommen und wirkt über das Minimum (kein Fehlerzustand). | E14, F11 entschieden |
@@ -701,6 +701,7 @@ abgelehnt (E14). Namen sind Vorschläge (WARP-angelehnt, englisch).
 | `mqtt_interval` | s | 0..3600 (0 = ohne Bremse) | 1 | ja | – | nein | SOLL-MQTT-11 |
 | `mqtt_commands` | 0/1 | 0..1 | 0 | ja | – | nein | SOLL-MQTT-20 |
 | `modbus_enable` | 0/1 | 0..1 | 0 | ja | – | nein | SOLL-MB-01 |
+| `setup_done` | 0/1 | 0..1 | 0 | ja | – | nein | SOLL-SETUP-01 |
 
 Netz- und Systemparameter (`net_*`) wirken **nach einem Neustart**
 (`POST /system/restart` oder Shell); bis dahin läuft die beim Start angewandte Konfiguration.
@@ -716,7 +717,7 @@ Bootloader und Wallfree ([Bootloader](../../wallbe2/docs/bootloader.md#update-be
 Die Zählerparameter (`meter_*`) wirken ebenfalls nach einem Neustart (evcc liest die
 Fähigkeiten nur beim Verbinden, SOLL-MTR-30). Die MQTT-Parameter (`mqtt_*`) wirken **sofort**: Die
 Verbindung zum Broker wird mit den neuen Werten neu aufgebaut (SOLL-MQTT-31). `modbus_enable`
-wirkt ebenfalls sofort (SOLL-MB-01).
+und `setup_done` wirken ebenfalls sofort (SOLL-MB-01, SOLL-SETUP-02).
 
 Feste Konstanten (keine Parameter, Änderung nur nach Absprache): Anlauf 5 s (E9),
 Frist geordnetes Ende 5 s (E7), Überstrom 1,25 x/5 s und 1,1 x/95 s (E22), Werksreset
@@ -1066,7 +1067,7 @@ neben WARP (12.1) für Energiemanager, die die Wallbox bisher über Modbus anges
 
 | Kennung | Register/Bits | Inhalt |
 | --- | --- | --- |
-| SOLL-MB-10 | 100 | CP-Status als Zeichen `'A'`..`'F'` |
+| SOLL-MB-10 | 100 | CP-Status als Zeichen `'A'`..`'F'`; C ohne erlaubten Strom als `'B'` wie `iec61851_state` (F36, Nutzer 2026-12-13). **[ABW]** Das Original meldet `'C'`; mit evcc `wallbe` gäbe das dieselbe An/Aus-Schleife wie in F36 beschrieben |
 | | 101 | Kabelwert in A (13, 20, 32, 63; -1 ungültig) |
 | | 102/103 | Ladedauer in s (u32) |
 | | 104, 802 | DIP-Schalter (Bitmaske D1..D10) |
@@ -1100,6 +1101,22 @@ Prüfung 12.8: PC – Rahmen, Lesen aller Bereiche, Schreibregeln, Freigabe/Soll
 Schreiber, Mehrfach-Schreiben, Ausnahmen, Energie des Ladevorgangs (`tests/api`). native_sim –
 Ende-zu-Ende mit einem Modbus-Client: Port aus/ein/aus, evcc-Ablauf, zwei Verbindungen. H1 –
 Betrieb mit der evcc-Vorlage `wallbe` auf der Steuerung.
+
+### 12.9 Einrichtungsassistent
+
+Grundlage: F42. Nach dem Umrüsten unterscheidet sich Wallfree in einigen Einstellungen von der
+Originalfirmware (WARP statt Modbus, Frontanzeige, Eingänge). Der Assistent führt einmal durch
+diese Punkte, bevor die Ladestation lädt.
+
+| Kennung | Anforderung | Quelle |
+| --- | --- | --- |
+| SOLL-SETUP-01 | Systemparameter `setup_done` (0/1, ab Werk 0, sofort wirksam). Die Weboberfläche öffnet nach der Anmeldung den Assistenten, solange `setup_done` = 0, und zeigt sonst einen Hinweis mit Verweis auf ihn. Schritte: Hinweise (bestätigen), Modbus (`modbus_enable` mit Warnung), bisherige Einstellungen (SOLL-SETUP-03), Schalter (Stellung und Hinweise), Frontanzeige; „Einrichtung abschließen“ setzt `setup_done` = 1. Unter System lässt sich der Assistent erneut starten. | F42 |
+| SOLL-SETUP-02 | Solange `setup_done` = 0, gilt eine **Stromsperre** wie bei einer Pause (SOLL-CUR-11): kein Laden, auch nicht mit dem Schlüssel (D7). Keine Schnittstelle hebt sie anders auf als über `setup_done` (`POST /system/config`, Shell `sys set`); die Pause-Anforderung (468) ist davon getrennt. `setup_done` = 1 gibt sofort frei. Ein Werksreset setzt `setup_done` zurück. Eine Steuerung, die mit einer Version ohne `setup_done` eigene Zugangsdaten bekommen hat, gilt beim ersten Start als eingerichtet (ein Update hält keine laufende Ladestation an). | F42 |
+| SOLL-SETUP-03 | `GET /system/original`: Einstellungen der Originalsteuerung aus Sektor 3 ansehen, ohne etwas zu ändern: `{"available": true, "params": {Name: Wert, ...}, "network": {"net_dhcp", "net_ip", "net_netmask", "net_gateway"}}` mit denselben Feldern und Umrechnungen wie SOLL-NVM-10 (nicht gespeichert = 0); ohne gültigen Sektor 3 `{"available": false}`. `POST /system/original` übernimmt wie Shell `import-original` (SOLL-SH-09), nur im sicheren Zustand (sonst 409, ohne Sektor 3 404): `{"imported": n, "rejected": {Name: Grund}, "network": n bzw. Fehlertext, "restart_required": ..}`. | F42, SOLL-NVM-10 |
+
+Prüfung 12.9: PC – Sperre in der Stromvorgabe, Ansehen des Originalbereichs (`tests/evse`).
+native_sim – Ende-zu-Ende mit nachgebildetem Sektor 3: Sperre trotz Pause-Anforderung 0,
+Ansehen, Übernehmen (409 mit Fahrzeug), Freigabe mit `setup_done`.
 
 ## 13. Parameterspeicher, Startablauf, Werksreset
 
@@ -1214,6 +1231,7 @@ Projekt): [Architektur](architektur.md#2-entscheidungen).
 | F39 | Ungültig-Kennung eines einzelnen Zählerwerts (2026-11-14) | leert nur diesen Wert, der Satz gilt | ABB B23 am Testgerät liefert für die Einspeise-Energie `FF..FF` (Variante ohne getrennte Einspeisezählung); vorher wurde deshalb jeder Satz verworfen und der Zähler blieb in `error`. Werte außerhalb des Bereichs oder NaN deuten eher auf Übertragungs- oder Belegungsfehler und verwerfen den Satz weiter | SOLL-MTR-12/13 |
 | F41 | Modbus TCP (2026-12-12, revidiert „Modbus TCP nicht im Umfang“) | Modbus TCP mit der Registertabelle der wallbe Eco 2.0 als zusätzliche Schnittstelle, ab Werk aus (`modbus_enable`), Einschalten mit Sicherheitswarnung (Einstellungen und Einrichtungsassistent). WARP (HTTP/WebSocket) bleibt immer an. Umfang: alles, was evcc und übliche Hausautomationen lesen und steuern, ohne OCPP, RFID und Summer. Schreibbar nur Steuerwerte (Freigabe, Sollstrom, Verfügbarkeit, Pause, Verriegeln, Register-Ausgänge), keine Konfiguration. Modbus und HTTP schreiben denselben Slot `external`, der letzte Schreiber gewinnt. Keine Ausfallreaktion bei verlorenem Client | Umrüster wollen ihre bisherige Anbindung behalten (evcc-Vorlage `wallbe`, Home Assistant und ioBroker über Modbus, eigene Skripte); Home Assistant und ioBroker haben keine eigene Integration, daher die Tabelle möglichst vollständig. Modbus TCP kennt keine Anmeldung: Konfiguration bleibt der angemeldeten API vorbehalten. Das Original hat keine Ausfallreaktion (Coil 432 betrifft nur OCPP), ein eigener Zeitgeber würde evcc-Pausen stören | 1.4, 12.8, SOLL-EN-01/03 |
 | F40 | Werkseinstellung Ausgang CR (2026-12-12) | Code 40 (beim Start blinkend, danach „A oder B ohne Fehler“) statt 17 („Ladesignal an“) | In der wallbe Eco 2.0 treibt CR den grünen Leuchtring der Front (VR blau, ER rot). Mit 17 blieb der Ring im Leerlauf dunkel, ein Anwender meldete, die LED leuchte anders als vorher. Mit 40 gilt wie bei der wallbe-Werkseinstellung: grün bereit, blau lädt, rot Störung. Auf anderen Geräten ist CR frei belegbar | SOLL-FN-10, 10.1 |
+| F42 | Einrichtungsassistent (2026-12-13; Sperre bis zur Bestätigung 2026-10-27) | Assistent in der Weboberfläche, Merker `setup_done` in der Steuerung; bis zum Abschluss kein Laden; Übernahme der Originaleinstellungen über HTTP mit Vorschau; Steuerungen mit eigenen Zugangsdaten aus älteren Versionen gelten als eingerichtet | Nach dem Umrüsten soll niemand mit unpassender Frontanzeige, falscher LD-Einstellung oder ohne die bisherige Modbus-Anbindung laden. Die Sperre liegt in der Steuerung, nicht im Browser, damit sie auch ohne Weboberfläche gilt; ein eigener Merker statt der Pause-Anforderung, weil evcc, MQTT und Modbus diese schreiben. Wer schon mit Wallfree lädt, soll durch ein Update nicht angehalten werden | 12.9, SOLL-CUR-11 |
 
 ### 15.2 Annahmen und offene Punkte
 

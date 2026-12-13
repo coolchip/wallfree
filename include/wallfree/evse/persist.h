@@ -81,6 +81,16 @@ typedef void (*evse_import_report_t)(void *ctx, uint16_t field, const char *name
 int evse_import_orig(struct evse *e, const struct nvm_flash *orig, struct nvm *n, evse_ms_t now,
 		     evse_import_report_t report, void *ctx);
 
+typedef void (*evse_orig_visit_t)(void *ctx, const struct evse_param *p, int32_t value, bool stored);
+
+/**
+ * Werte der Importfelder im Originalbereich ansehen, ohne etwas zu aendern
+ * (Einrichtungsassistent, SOLL-SETUP-03): gleiche Auswahl und Umrechnung wie
+ * evse_import_orig(); @p stored = false: im Original nicht gespeichert, gilt als 0.
+ * @return Anzahl Felder, EVSE_IMP_E_ORIG (Originalbereich ungueltig) oder NVM_E_IO
+ */
+int evse_orig_values(const struct nvm_flash *orig, evse_orig_visit_t visit, void *ctx);
+
 #ifdef __cplusplus
 }
 #endif

@@ -118,39 +118,77 @@ static const struct evse_param *param_by_field(uint16_t field)
 	return NULL;
 }
 
-int evse_import_orig(struct evse *e, const struct nvm_flash *orig, struct nvm *n, evse_ms_t now,
-		     evse_import_report_t report, void *ctx)
+static int orig_check(const struct nvm_flash *orig)
 {
 	uint16_t raw;
-	int done = 0;
-
-	if (!evse_flash_erase_allowed(e)) {
-		return EVSE_IMP_E_UNSAFE;
-	}
 	int r = nvm_orig_read(orig, import_fields[0], &raw);
 
 	if (r == NVM_E_STATE) {
 		return EVSE_IMP_E_ORIG;
 	}
+	return r == NVM_E_IO ? NVM_E_IO : 0;
+}
+
+/* Wert eines Importfelds; *zero: nicht gespeichert = nie von 0 abgewichen (Original
+ * schreibt nur Aenderungen) */
+static int orig_value(const struct nvm_flash *orig, uint16_t f, int32_t *v, bool *zero)
+{
+	uint16_t raw;
+	int r = nvm_orig_read(orig, f, &raw);
+
 	if (r == NVM_E_IO) {
 		return NVM_E_IO;
+	}
+	*zero = r != NVM_OK;
+	if (*zero) {
+		raw = 0;
+	}
+	/* 409/412 sind im Original 1-Byte-Felder: unteres Byte des Halbworts */
+	*v = (f == 409 || f == 412) ? (raw & 0xFF) : raw;
+	return 0;
+}
+
+int evse_orig_values(const struct nvm_flash *orig, evse_orig_visit_t visit, void *ctx)
+{
+	int r = orig_check(orig);
+
+	if (r < 0) {
+		return r;
+	}
+	for (size_t i = 0; i < sizeof(import_fields) / sizeof(import_fields[0]); i++) {
+		int32_t v;
+		bool zero;
+
+		if (orig_value(orig, import_fields[i], &v, &zero) < 0) {
+			return NVM_E_IO;
+		}
+		visit(ctx, param_by_field(import_fields[i]), v, !zero);
+	}
+	return (int)(sizeof(import_fields) / sizeof(import_fields[0]));
+}
+
+int evse_import_orig(struct evse *e, const struct nvm_flash *orig, struct nvm *n, evse_ms_t now,
+		     evse_import_report_t report, void *ctx)
+{
+	int done = 0;
+
+	if (!evse_flash_erase_allowed(e)) {
+		return EVSE_IMP_E_UNSAFE;
+	}
+	int r = orig_check(orig);
+
+	if (r < 0) {
+		return r;
 	}
 	for (size_t i = 0; i < sizeof(import_fields) / sizeof(import_fields[0]); i++) {
 		uint16_t f = import_fields[i];
 		const struct evse_param *p = param_by_field(f);
+		int32_t v;
+		bool zero;
 
-		r = nvm_orig_read(orig, f, &raw);
-		if (r == NVM_E_IO) {
+		if (orig_value(orig, f, &v, &zero) < 0) {
 			return NVM_E_IO;
 		}
-		/* nicht gespeichert = nie von 0 abgewichen (Original schreibt nur Aenderungen) */
-		bool zero = r != NVM_OK;
-
-		if (zero) {
-			raw = 0;
-		}
-		/* 409/412 sind im Original 1-Byte-Felder: unteres Byte des Halbworts */
-		int32_t v = (f == 409 || f == 412) ? (raw & 0xFF) : raw;
 		int err = evse_param_set(e, p, v, now);
 
 		if (err != EVSE_PARAM_OK) {

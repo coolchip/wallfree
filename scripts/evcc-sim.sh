@@ -20,6 +20,9 @@ if curl -s --digest -u admin:wallfree "$URL/credentials" | grep -q '"must_change
 		-d '{"user":"evcc","password":"evcc-sim-test"}' "$URL/credentials" >/dev/null
 	echo "Zugangsdaten der Simulation gesetzt (evcc / evcc-sim-test)"
 fi
+# Einrichtungssperre (SOLL-SETUP-02) aufheben, sonst laedt die Simulation nicht
+curl -s --digest -u evcc:evcc-sim-test -H 'Content-Type: application/json' \
+	-d '{"setup_done":true}' "$URL/system/config" >/dev/null
 mkdir -p "$REPO/build/evcc"
 exec docker run --rm --name wallfree-evcc --network host \
 	-v "$REPO/tools/evcc/$CONF:/etc/evcc.yaml:ro" \

@@ -124,6 +124,7 @@ struct evse_runtime {
 	bool unlock_request;
 	bool register_output[4];
 	int32_t hardware_limit_ma; /**< abgesenkte Obergrenze, 0 = keine (SOLL-PAR-40) */
+	bool setup_block;          /**< Einrichtung offen: Stromsperre, nur von der Anwendung (SOLL-SETUP-02) */
 };
 
 /** Eingaenge eines Aufrufs. */

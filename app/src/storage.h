@@ -51,6 +51,10 @@ int storage_orig_lookup(void *ctx, uint16_t field, uint16_t *value);
 /** Import aus Sektor 3 (SOLL-SH-09). Rueckgabe wie evse_import_orig(). */
 int storage_import_orig(evse_import_report_t report, void *ctx);
 
+/** Werte im Originalbereich ansehen (SOLL-SETUP-03). Rueckgabe wie evse_orig_values(),
+ *  NVM_E_STATE ohne Originalbereich. */
+int storage_orig_values(evse_orig_visit_t visit, void *ctx);
+
 void storage_get_status(struct storage_status *st);
 
 /* Anwendungsparameter (Kennungen ab EVSE_NVM_ID_APP) */

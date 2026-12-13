@@ -56,7 +56,7 @@ static int32_t min_active(int32_t a, int32_t b)
 
 void evse_current_eval(const struct evse_current_in *in, struct evse_current_out *out)
 {
-	bool pause = in->pause_input || in->pause_request;
+	bool pause = in->pause_input || in->pause_request || in->pause_setup;
 
 	out->implausible = false;
 	out->pwm5_mode = false;

@@ -42,7 +42,8 @@ Danach erreichbar:
 Die Einstellungen liegen in `build/sim-flash.bin` und bleiben über Neustarts erhalten; Datei
 löschen = fabrikneu. **Achtung:** `scripts/evcc-sim.sh` setzt bei einer fabrikneuen Datei die
 Zugangsdaten `evcc` / `evcc-sim-test` (wie in `tools/evcc/evcc.yaml`); sie gelten danach auch
-für die Weboberfläche. Passt keiner der beiden Zugänge, Datei löschen oder mit
+für die Weboberfläche. Außerdem schließt es die Einrichtung ab (`setup_done`), sonst lädt die
+Simulation nicht; ohne das Skript führt die Weboberfläche zuerst durch den Einrichtungsassistenten. Passt keiner der beiden Zugänge, Datei löschen oder mit
 `--reset-button=11000` starten (beides setzt alle Einstellungen zurück). Fragt der Browser danach nicht nach dem Werkszugang, schickt
 er noch die alten Zugangsdaten: neuen Tab oder privates Fenster öffnen. Beenden mit Strg+C im Terminal der Simulation. Ein Neustart über die
 Oberfläche oder `reboot` startet den Prozess selbst neu; das Modell (z. B. angestecktes

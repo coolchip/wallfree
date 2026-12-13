@@ -133,6 +133,12 @@ ZTEST(evse_current, test_pause)
 	in.pause_request = true;
 	evse_current_eval(&in, &out);
 	zassert_true(out.blocked);
+	/* SOLL-SETUP-02: Einrichtung offen sperrt wie eine Pause */
+	in.pause_request = false;
+	in.pause_setup = true;
+	evse_current_eval(&in, &out);
+	zassert_true(out.blocked);
+	in.pause_setup = false;
 }
 
 ZTEST(evse_current, test_pwm5)

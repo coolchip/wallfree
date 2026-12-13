@@ -104,8 +104,15 @@ ZTEST(api_modbus, test_framing)
 ZTEST(api_modbus, test_status_registers)
 {
 	ev.status = EVSE_CP_C;
+	ev.out.cp_duty = 266;
+	ev.cur.allowed_ma = 16000;
 	zassert_equal(rd(4, 100), 'C');
 	zassert_equal(rd(3, 100), 'C', "Input und Holding gemeinsam");
+	ev.out.cp_duty = EVSE_DUTY_OFF;
+	zassert_equal(rd(4, 100), 'B', "F36: C ohne erlaubten Strom als B");
+	ev.out.cp_duty = 266;
+	ev.cur.allowed_ma = 0;
+	zassert_equal(rd(4, 100), 'B');
 	ev.pp.cable_a = 20;
 	zassert_equal(rd(4, 101), 20);
 	ev.pp.cable_a = -1;

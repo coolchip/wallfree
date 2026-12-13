@@ -502,6 +502,7 @@ static void update_release_and_current(struct evse *e)
 		.pwm5_request = e->rt.pwm5_request,
 		.pause_input = e->din.pause,
 		.pause_request = e->rt.pause_request,
+		.pause_setup = e->rt.setup_block,
 	};
 	evse_current_eval(&ci, &e->cur);
 	e->cur_in = ci;

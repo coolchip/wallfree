@@ -68,12 +68,16 @@ class SimCase(unittest.TestCase):
         self.assertNotIn("erwartet", out, f"{cmd}: {out}")  # Bedienfehler im sim-Kommando
         return out
 
-    def set_credentials(self):
+    def set_credentials(self, setup_done=True):
         auth = Digest(*FACTORY)
         r = self.sim.request("POST", "/credentials", {"user": USER, "password": PASSWORD},
                              auth=auth)
         self.assertEqual(r.status, 200, r)
-        return Digest(USER, PASSWORD)
+        auth = Digest(USER, PASSWORD)
+        if setup_done:  # Einrichtungssperre (SOLL-SETUP-02) aufheben
+            r = self.sim.request("POST", "/system/config", {"setup_done": True}, auth=auth)
+            self.assertEqual(r.status, 200, r)
+        return auth
 
 
 class T1Api(SimCase):
@@ -1739,6 +1743,95 @@ class T10Modbus(SimCase):
         with self.assertRaises((ConnectionError, OSError)):
             mb.regs(100, fc=4)
         mb.close()
+
+
+
+def orig_image(entries):
+    """Sektor 3 im Format der Originalfirmware: Kopf 0x0000, dann (Wert, Kennung) je 4 Byte"""
+    mem = bytearray(b"\xff" * 16384)
+    mem[0:2] = b"\x00\x00"
+    off = 4
+    for key, value in entries:
+        mem[off:off + 4] = struct.pack("<HH", value, key)
+        off += 4
+    return bytes(mem)
+
+
+class T11Einrichtung(SimCase):
+    """Einrichtungsassistent: Ladesperre bis setup_done, Einstellungen der Originalsteuerung
+    ansehen und uebernehmen (Soll-Spezifikation 12.9)."""
+
+    @classmethod
+    def setUpClass(cls):
+        if not os.path.exists(EXE):
+            raise unittest.SkipTest(f"{EXE} fehlt (scripts/run-e2e.sh baut es)")
+        cls.tmp = tempfile.mkdtemp(prefix="wallfree-e2e-")
+        flash = bytearray(b"\xff" * (2048 * 1024))
+        flash[0xC000:0x10000] = orig_image([(327, 18), (329, 16), (330, 40), (520, 22), (525, 1500), (526, 500), (527, 2000),
+                                            (390, 1), (404, 0), (315, 192), (316, 168),
+                                            (317, 0), (318, 50)])
+        with open(os.path.join(cls.tmp, "flash.bin"), "wb") as f:
+            f.write(flash)
+        cls.sim = Sim(EXE, cls.tmp, free_port(), ("--rotary=4",), cls.env)
+        cls.sim.start()
+
+    def stat(self):
+        return dict(re.findall(r"(\w+)=(\w+)", self.shell("sim status")))
+
+    def test_01_sperre_bis_abschluss(self):
+        T11Einrichtung.auth = self.set_credentials(setup_done=False)
+        self.assertFalse(self.sim.get_json("/system/config", self.auth)["active"]["setup_done"])
+        # auch die Schnittstellen heben die Sperre nicht auf
+        r = self.sim.request("POST", "/evse/params", {"pause_request": 0}, auth=self.auth)
+        self.assertEqual(r.status, 200, r)
+        self.shell("sim cable 32")
+        self.shell("sim car C")
+        time.sleep(3)
+        st = self.stat()
+        self.assertEqual((st["duty"], st["contactor"]), ("1000", "0"), st)
+
+    def test_02_original_ansehen(self):
+        o = self.sim.get_json("/system/original", self.auth)
+        self.assertTrue(o["available"], o)
+        self.assertEqual(o["params"]["out_function_er"], 18)
+        self.assertEqual(o["params"]["out_function_lr"], 0, "nicht gespeichert = 0")
+        self.assertEqual(o["params"]["in_function_ld"], 22)
+        self.assertEqual(o["network"]["net_dhcp"], False)
+        self.assertEqual(o["network"]["net_ip"], "192.168.0.50")
+        p = self.sim.get_json("/evse/params", self.auth)
+        self.assertNotEqual(p["out_function_er"], 18, "Ansehen aendert nichts")
+
+    def test_03_uebernehmen_nur_ohne_fahrzeug(self):
+        r = self.sim.request("POST", "/system/original", {}, auth=self.auth)
+        self.assertEqual(r.status, 409, r)
+        self.shell("sim car A")
+        self.shell("sim cable 0")
+        time.sleep(2)
+        r = self.sim.request("POST", "/system/original", {}, auth=self.auth)
+        self.assertEqual(r.status, 200, r)
+        res = json.loads(r.body)
+        self.assertEqual((res["imported"], res["rejected"]), (15, {}), res)
+        self.assertIsInstance(res["network"], int, res)
+        self.assertTrue(res["restart_required"], "feste Adresse wirkt nach Neustart")
+        p = self.sim.get_json("/evse/params", self.auth)
+        self.assertEqual((p["out_function_er"], p["out_function_cr"], p["in_function_ld"]),
+                         (18, 40, 22))
+        # Netz zurueck auf DHCP, damit ein Neustart die Simulation erreichbar laesst
+        r = self.sim.request("POST", "/system/config", {"net_dhcp": True}, auth=self.auth)
+        self.assertEqual(r.status, 200, r)
+
+    def test_04_abschluss_gibt_frei(self):
+        self.shell("sim cable 32")
+        self.shell("sim car C")
+        time.sleep(2)
+        self.assertEqual(self.stat()["contactor"], "0")
+        r = self.sim.request("POST", "/system/config", {"setup_done": True}, auth=self.auth)
+        self.assertEqual(r.status, 200, r)
+        t0 = time.monotonic()
+        while self.stat()["contactor"] != "1":
+            self.assertLess(time.monotonic() - t0, 15, self.stat())
+            time.sleep(0.2)
+        self.shell("sim car A")
 
 
 if __name__ == "__main__":

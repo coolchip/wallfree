@@ -133,6 +133,8 @@ können Menschen gefährden. Software-Tests belegen keine elektrische Sicherheit
 - Übersicht mit Zustand, Ladestrom und Vorgabe-Tasten, letzten Ereignissen.
 - Status: Verlauf über 48 h, Zustand von Netzwerk, Uhrzeit, MQTT und Zähler, Fehler mit
   Rücksetzbedingung, Ereignisprotokoll (übersteht Neustarts, mit Fehlversuchen bei der Anmeldung).
+- Einrichtungsassistent nach dem Umrüsten: übernimmt die Einstellungen der Originalfirmware,
+  zeigt die Stellung der Schalter, stellt die Frontanzeige ein; bis zum Abschluss kein Laden.
 - Einstellungen für Netzwerk, MQTT, Modbus, Zähler und Anmeldedaten.
 - Expertenansicht (je Browser einschaltbar): Parameter der Ladelogik mit Bereich,
   Werkseinstellung und Erklärung, Ladestromgrenzen, Zählerwerte, innere Zustände der

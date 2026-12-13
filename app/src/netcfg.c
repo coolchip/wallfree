@@ -19,6 +19,7 @@
 #include <zephyr/net/ethernet.h>
 #include <zephyr/net/hostname.h>
 #include <zephyr/net/socket.h>
+#include "evse_task.h"
 #include "hw.h"
 #include "mqtt_task.h"
 #include "netcfg.h"
@@ -30,6 +31,7 @@ LOG_MODULE_REGISTER(netcfg, LOG_LEVEL_INF);
 static struct wf_sysconf active; /* beim Start angewandt */
 static struct wf_sysconf saved;  /* gespeichert, wirkt nach Neustart */
 static K_MUTEX_DEFINE(mtx);
+static atomic_t setup_unblock; /* Einrichtung eben abgeschlossen: Pause aufheben (ohne mtx) */
 
 static void load(struct wf_sysconf *c)
 {
@@ -253,14 +255,48 @@ static void netled_fn(struct k_work *w)
 	k_work_schedule(&netled_work, K_MSEC(NETLED_MS));
 }
 
+/* Steuerung aus einer Version ohne setup_done, schon mit eigenen Zugangsdaten: gilt als
+ * eingerichtet, damit ein Update keine laufende Wallbox anhaelt (SOLL-SETUP-02) */
+static void setup_migrate(struct wf_sysconf *c)
+{
+	uint8_t buf[WF_SYS_VAL_MAX];
+	const struct wf_syspar *p = wf_sys_find("setup_done");
+
+	if (c->setup_done || storage_read_raw(p->id, buf, sizeof(buf)) > 0 ||
+	    storage_read_raw(STORAGE_ID_WEB_CRED, buf, sizeof(buf)) <= 16) {
+		return;
+	}
+	c->setup_done = true;
+	buf[0] = 1;
+	(void)storage_save_raw(p->id, buf, 1);
+	LOG_INF("Einrichtung gilt als abgeschlossen (Zugangsdaten vorhanden)");
+}
+
+/* nach einem Speichern ausserhalb von mtx: Sperre der Ladelogik nie unter mtx nehmen */
+static void after_commit(void)
+{
+	if (atomic_clear(&setup_unblock)) {
+		evse_acquire()->rt.setup_block = false;
+		evse_release();
+		LOG_INF("Einrichtung abgeschlossen: Laden freigegeben");
+	}
+}
+
 void netcfg_init(void)
 {
 	k_work_schedule(&netled_work, K_NO_WAIT);
 	k_mutex_lock(&mtx, K_FOREVER);
 	load(&saved);
+	setup_migrate(&saved);
 	active = saved;
 	k_mutex_unlock(&mtx);
 	apply(&active);
+	if (!active.setup_done) {
+		/* SOLL-SETUP-02: bis zum Abschluss der Einrichtung kein Laden */
+		evse_acquire()->rt.setup_block = true;
+		evse_release();
+		LOG_WRN("Einrichtung nicht abgeschlossen: Laden gesperrt");
+	}
 }
 
 void netcfg_get(struct wf_sysconf *a, struct wf_sysconf *s)
@@ -302,6 +338,9 @@ static const char *commit(const struct wf_sysconf *next)
 			return "Speichern fehlgeschlagen";
 		}
 		live |= p->id >= WF_SYS_ID_LIVE;
+	}
+	if (next->setup_done && !saved.setup_done) {
+		atomic_set(&setup_unblock, 1);
 	}
 	saved = *next;
 	if (live) {
@@ -359,6 +398,7 @@ int netcfg_set_json(const char *body, size_t len, struct wf_jbuf *out)
 	bool restart = !same(&active, &saved);
 
 	k_mutex_unlock(&mtx);
+	after_commit();
 	if (err != NULL) {
 		wf_jb_raw(out, "{\"error\":");
 		wf_jb_str(out, err);
@@ -406,7 +446,17 @@ const char *netcfg_set_text(const char *name, const char *text)
 		err = commit(&next);
 	}
 	k_mutex_unlock(&mtx);
+	after_commit();
 	return err;
+}
+
+int netcfg_orig_preview(wf_orig_lookup_t lookup, void *ctx, struct wf_sysconf *out,
+			const char **err)
+{
+	k_mutex_lock(&mtx, K_FOREVER);
+	*out = saved;
+	k_mutex_unlock(&mtx);
+	return wf_sys_import_orig(out, lookup, ctx, err);
 }
 
 int netcfg_import_orig(wf_orig_lookup_t lookup, void *ctx, const char **err)

@@ -1454,11 +1454,10 @@ function Settings({ sub, live, expert }) {
 		: html`<${SysConfig} key=${s} part=${s} />`}`;
 }
 
-// ------------------------------------------------------------ Einrichtungsassistent (Entwurf)
+// ------------------------------------------------------------ Einrichtungsassistent
 
-// Entwurf zum Ansehen: Die Firmware kennt den Merker "Einrichtung abgeschlossen" noch nicht; den
-// merkt sich vorerst der Browser. Alle Schritte schreiben die Parameter der Steuerung (Modbus:
-// Systemparameter modbus_enable, wirkt sofort).
+// Alle Schritte schreiben die Parameter der Steuerung. Bis setup_done laedt sie nicht
+// (SOLL-SETUP-02); im Browser steht nur, ob die Hinweise gelesen sind.
 const WIZ_KEY = 'wallfree.einrichtung';
 const wizGet = (k, d) => { try { return JSON.parse(localStorage.getItem(WIZ_KEY))[k] ?? d; } catch (e) { return d; } };
 const wizSet = (k, v) => {
@@ -1544,8 +1543,8 @@ function WizSelect({ name, value, opts, onSaved, only }) {
 const FRONT = [['rot', 'ER', 0, '#e5484d'], ['blau', 'VR', 2, '#3b82f6'], ['grün', 'CR', 3, '#22c55e']];
 const FRONT_WALLBE = { out_function_er: 15, out_function_vr: 16, out_function_cr: 40 };
 
-// Einstellungen der Originalsteuerung (Sektor 3, SOLL-NVM-10). Entwurf: Beispielwerte, bis die
-// Firmware sie ueber HTTP liefert.
+// Einstellungen der Originalsteuerung (Sektor 3, SOLL-SETUP-03); uebernommen werden alle
+// Felder nach SOLL-NVM-10, gezeigt die fuer Anwender wichtigen
 const ORIG_ROWS = [
 	['out_function_er', 'Ausgang ER (Ring rot)'], ['out_function_lr', 'Ausgang LR'],
 	['out_function_vr', 'Ausgang VR (Ring blau)'], ['out_function_cr', 'Ausgang CR (Ring grün)'],
@@ -1553,9 +1552,6 @@ const ORIG_ROWS = [
 	['in_function_xr', 'Eingang XR'], ['in_function_in', 'Eingang IN'],
 	['contactor_monitor', 'Schützüberwachung'],
 ];
-const ORIG_EXAMPLE = { out_function_er: 15, out_function_lr: 29, out_function_vr: 16, out_function_cr: 40,
-	in_function_ld: 22, in_function_en: 1, in_function_ml: 4, in_function_xr: 2, in_function_in: 11,
-	contactor_monitor: 1 };
 const optText = (name, v) => v === undefined ? '–' : v + ' – ' + ((paramOpts(name) || [])[v] || '?');
 
 function FrontRing({ outputs }) {
@@ -1569,7 +1565,7 @@ function FrontRing({ outputs }) {
 	</svg>`;
 }
 
-function Wizard({ live }) {
+function Wizard({ setupDone, onDone }) {
 	const [step, setStep] = useState(0);
 	const [vals, setVals] = useState({});
 	const [read, setRead] = useState(wizGet('hinweise', false));
@@ -1586,9 +1582,11 @@ function Wizard({ live }) {
 		} catch (e) { setMsg({ ok: false, text: e.message }); }
 	};
 	const [msg, setMsg] = useState(null);
+	const [orig, setOrig] = useState(null); // null = noch nicht gelesen
+	useEffect(() => { api('/system/original').then(setOrig).catch(() => setOrig({ available: false })); }, []);
 	const load = () => api('/evse/params').then(setVals).catch(() => { /* Verbindung zeigt der Kopf */ });
 	useEvery(load, 2000);
-	const first = !wizGet('fertig', false);
+	const first = !setupDone;
 	const go = (n) => { setStep(n); scrollTo(0, 0); };
 	const canNext = step !== 0 || read;
 	const dip = vals.dip_override, rotary = vals.rotary, ld = vals.in_function_ld;
@@ -1599,15 +1597,32 @@ function Wizard({ live }) {
 		catch (e) { setMsg({ ok: false, text: e.message }); }
 	};
 	const importOrig = async () => {
-		try { await post('/evse/params', ORIG_EXAMPLE); setMsg({ ok: true, text: 'Bisherige Einstellungen übernommen' }); load(); }
-		catch (e) { setMsg({ ok: false, text: e.message }); }
+		try {
+			const r = await post('/system/original', {});
+			const bad = Object.entries(r.rejected || {});
+			setMsg({ ok: !bad.length, text: 'Bisherige Einstellungen übernommen' + (bad.length
+				? '; nicht übernommen: ' + bad.map(([k, v]) => k + ' (' + v + ')').join(', ') : '')
+				+ (r.restart_required ? '. Die Netzwerkeinstellungen wirken nach dem nächsten Neustart.' : '') });
+			load();
+		} catch (e) {
+			setMsg({ ok: false, text: e.status === 409 ? 'Nur ohne angestecktes Fahrzeug möglich.' : e.message });
+		}
 	};
-	const origDiff = ORIG_ROWS.filter(([n]) => vals[n] !== undefined && vals[n] !== ORIG_EXAMPLE[n]).length;
+	const ov = orig && orig.params || {};
+	const origDiff = ORIG_ROWS.filter(([n]) => vals[n] !== undefined && ov[n] !== undefined && vals[n] !== ov[n]).length;
+	const net = orig && orig.network;
+	const netText = net ? (net.net_dhcp ? 'automatisch (DHCP)' : 'fest ' + net.net_ip) : '–';
 	const setLdPulse = async () => {
 		try { await post('/evse/params', { in_function_ld: 22 }); setMsg({ ok: true, text: 'Eingang LD auf Impuls gestellt' }); load(); }
 		catch (e) { setMsg({ ok: false, text: e.message }); }
 	};
-	const finish = () => { wizSet('fertig', true); location.hash = '#/'; };
+	const finish = async () => {
+		try {
+			await post('/system/config', { setup_done: true });
+			onDone();
+			location.hash = '#/';
+		} catch (e) { setMsg({ ok: false, text: e.message }); }
+	};
 
 	const body = [
 		// 1 Hinweise
@@ -1618,7 +1633,7 @@ function Wizard({ live }) {
 				<li>Anschluss und Änderungen an der Ladestation nur durch eine Elektrofachkraft.</li>
 				<li>Der Assistent zeigt die wichtigsten Einstellungen, die sich gegenüber der
 					Originalfirmware unterscheiden können: Modbus, bisherige Einstellungen, Schalter und Frontanzeige.</li>
-				<li>Bis zum Abschluss lädt die Ladestation nicht.</li>
+				${first && html`<li>Bis zum Abschluss lädt die Ladestation nicht.</li>`}
 			</ul>
 			<label class="check"><input type="checkbox" checked=${read}
 				onChange=${(e) => { setRead(e.target.checked); wizSet('hinweise', e.target.checked); }} />
@@ -1639,25 +1654,26 @@ function Wizard({ live }) {
 			<${Msg} m=${msg} />
 			<p class="muted msg">Wirkt sofort; später änderbar unter Einstellungen → Modbus.</p>`,
 		// 3 Bisherige Einstellungen
-		() => html`
+		() => orig === null ? html`<p class="muted">Lese …</p>` : !orig.available ? html`
+			<div class="wiz-note ok">Keine Einstellungen der Originalsteuerung gefunden (z. B. nach einem
+				Werksreset der Originalfirmware). Dieser Schritt entfällt.</div>` : html`
 			<p>Die Originalsteuerung hat ihre Einstellungen in einem eigenen Speicherbereich abgelegt, den
-				Wallfree nicht überschreibt. Wallfree kann daraus übernehmen, wie Frontanzeige, Eingänge und
-				Schützüberwachung bisher eingestellt waren. Abweichungen sind hervorgehoben.</p>
+				Wallfree nicht überschreibt. Wallfree kann daraus übernehmen, wie Frontanzeige, Eingänge,
+				Verriegelungszeiten, Schützüberwachung und Netzwerk bisher eingestellt waren. Abweichungen sind
+				hervorgehoben.</p>
 			<table class="wiz-front"><tr><th></th><th>bisher</th><th>jetzt</th></tr>
 				${ORIG_ROWS.map(([n, t]) => {
-					const diff = vals[n] !== undefined && vals[n] !== ORIG_EXAMPLE[n];
-					return html`<tr class=${diff ? 'act' : ''}><td>${t}</td><td>${optText(n, ORIG_EXAMPLE[n])}</td>
+					const diff = vals[n] !== undefined && vals[n] !== ov[n];
+					return html`<tr class=${diff ? 'act' : ''}><td>${t}</td><td>${optText(n, ov[n])}</td>
 						<td>${optText(n, vals[n])}</td></tr>`;
-				})}</table>
-			${origDiff ? html`<div class="row actions"><button class="primary" onClick=${importOrig}>Bisherige Einstellungen übernehmen</button></div>`
-				: html`<div class="wiz-note ok">Die Einstellungen entsprechen der Originalsteuerung.</div>`}
+				})}
+				<tr><td>Netzwerk</td><td>${netText}</td><td></td></tr></table>
+			<div class="row actions"><button class=${origDiff ? 'primary' : ''} onClick=${importOrig}>Bisherige Einstellungen übernehmen</button></div>
+			${!origDiff && html`<div class="wiz-note ok">Die gezeigten Einstellungen entsprechen der Originalsteuerung.</div>`}
 			<${Msg} m=${msg} />
-			<p class="muted msg">Die Netzwerkeinstellungen (feste Adresse oder DHCP) kommen mit. Sie wirken
-				nach dem nächsten Neustart; die Ladestation ist dann wieder unter ihrer bisherigen Adresse
-				erreichbar. Findet Wallfree keine Einstellungen der Originalsteuerung (z. B. nach
-				einem Werksreset der Originalfirmware), entfällt dieser Schritt.</p>
-			<p class="muted msg">Entwurf: Die Spalte „bisher“ zeigt Beispielwerte; die Firmware liefert die
-				echten Werte noch nicht über die Weboberfläche.</p>`,
+			<p class="muted msg">Übernehmen geht nur ohne angestecktes Fahrzeug. Die Netzwerkeinstellungen
+				(feste Adresse oder DHCP) wirken nach dem nächsten Neustart; die Ladestation ist dann wieder
+				unter ihrer bisherigen Adresse erreichbar.</p>`,
 		// 4 Schalter
 		() => html`
 			<p>So stehen Drehschalter und DIP-Schalter gerade (gelesen beim letzten Start):</p>
@@ -1718,9 +1734,7 @@ function Wizard({ live }) {
 			${step < WIZ_STEPS.length - 1 ? html`<button class="primary" disabled=${!canNext} onClick=${() => go(step + 1)}>Weiter</button>`
 				: html`<button class="primary" onClick=${finish}>Einrichtung abschließen</button>`}
 		</div>
-	<//>
-	<p class="muted msg center">Entwurf zum Ansehen: Ladesperre bis zum Abschluss und der Merker
-		„abgeschlossen“ sind noch nicht in der Firmware.</p>`;
+	<//>`;
 }
 
 // ------------------------------------------------------------ Rahmen
@@ -1752,8 +1766,14 @@ function Main() {
 	const [expert, setExpertState] = useState(loadExpert);
 	const setExpert = (on) => { saveExpert(on); setExpertState(on); };
 	const area = AREAS.some(([k]) => k === a) || a === 'einrichtung' ? a : '';
-	// Erster Aufruf nach dem Festlegen der Zugangsdaten: Einrichtungsassistent
-	useEffect(() => { if (!wizGet('fertig', false)) location.hash = '#/einrichtung'; }, []);
+	// Bis zum Abschluss der Einrichtung (SOLL-SETUP-02): Einrichtungsassistent
+	const [setupDone, setSetupDone] = useState(true);
+	useEffect(() => {
+		api('/system/config').then((c) => {
+			setSetupDone(!!c.saved.setup_done);
+			if (!c.saved.setup_done) location.hash = '#/einrichtung';
+		}).catch(() => {});
+	}, []);
 	const dot = updating ? 'warn' : live.online ? 'ok' : live.online === false ? 'bad' : '';
 	const conn = updating ? 'Update läuft …' : live.online ? 'verbunden'
 		: live.online === false ? 'getrennt' : '…';
@@ -1764,11 +1784,12 @@ function Main() {
 					: live.mode === 'poll' ? ' – Abfrage alle 2 s' : '') }} />
 				<nav class="top">${AREAS.map(([k, t]) => html`<a href=${'#/' + k} class=${area === k ? 'sel' : ''}>${t}</a>`)}</nav>
 			</div>
+			${!setupDone && area !== 'einrichtung' && html`<div class="banner warn">Einrichtung nicht abgeschlossen – die Ladestation lädt nicht. <a href="#/einrichtung">Zum Assistenten</a></div>`}
 			${updating ? html`<div class="banner warn">Update läuft – die Steuerung startet neu, bitte warten.</div>`
 				: live.online === false && html`<div class="banner bad">Verbindung zur Wallbox getrennt – angezeigte Werte sind nicht aktuell.</div>`}
 		</header>
 		<main class=${live.online === false && !updating ? 'offline' : ''}>
-			${area === 'einrichtung' ? html`<${Wizard} live=${live} />`
+			${area === 'einrichtung' ? html`<${Wizard} setupDone=${setupDone} onDone=${() => setSetupDone(true)} />`
 				: area === 'status' ? html`<${Status} live=${live} expert=${expert} />`
 				: area === 'einstellungen' ? html`<${Settings} sub=${sub} live=${live} expert=${expert} />`
 				: area === 'system' ? html`<${SystemPage} onBusy=${setUpdating} expert=${expert} setExpert=${setExpert} />`

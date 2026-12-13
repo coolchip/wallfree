@@ -18,13 +18,18 @@ genaue Festlegung jedes Punkts steht in der [Soll-Spezifikation](soll-spezifikat
   (Einstellungen → Laden, Expertenansicht). Ab Werk steht sie auf 3 (Dauersignal wie bei
   Phoenix). Die Einstellungen der Originalfirmware lassen sich übernehmen
   ([Rückweg und Übernahme](#rückweg-und-übernahme)).
+- **Einrichtungsassistent:** Nach dem ersten Anmelden führt ein Assistent durch Modbus, die
+  Übernahme der bisherigen Einstellungen, die Schalter und die Frontanzeige. Bis zum Abschluss
+  lädt die Ladestation nicht.
 - **Weboberfläche, API und Zugang sind neu.** Die Oberfläche der Originalfirmware gibt es
   nicht mehr. evcc wird über die Vorlage `tinkerforge-warp-ws` angebunden.
 - **Modbus TCP ist ab Werk aus** und lässt sich unter Einstellungen → Modbus einschalten. Die
   Registeradressen entsprechen der wallbe Eco 2.0 (Port 502). Abweichungen: Über Modbus
   lassen sich nur Freigabe, Ladestrom, Verfügbarkeit, Pause, Verriegeln und die
   Register-Ausgänge schreiben, keine Einstellungen, kein Neustart und kein Werksreset, weil
-  Modbus keine Anmeldung kennt. Jede Unit-ID wird beantwortet. Felder für OCPP, RFID und den
+  Modbus keine Anmeldung kennt. Jede Unit-ID wird beantwortet. Steckt ein Fahrzeug in Zustand C,
+  ohne dass Strom erlaubt ist, meldet Register 100 `B` statt `C` (wie die WARP-Schnittstelle;
+  sonst schaltet evcc das Laden in einer Schleife ein und aus). Felder für OCPP, RFID und den
   Summer lesen 0. Ab Werk gilt der Zugang `admin` / `wallfree`, der beim ersten Aufruf geändert
   werden muss.
 - **Nicht enthalten:** RFID (als spätere Erweiterung vorgemerkt), OCPP, Mobilfunk, Lastmanagement mehrerer Ladestationen (das kann
@@ -96,8 +101,9 @@ genaue Festlegung jedes Punkts steht in der [Soll-Spezifikation](soll-spezifikat
   Abbildern ausdrücklich nach. Auf einer Steuerung geprüft.
 - **Einstellungen der Originalfirmware** bleiben dabei erhalten: Wallfree speichert seine
   eigenen Einstellungen in einem anderen Bereich des Flash und schreibt den Bereich der
-  Originalfirmware nie. Ein Import dieser Einstellungen in Wallfree (Befehl
-  `import-original` in der Konsole der Weboberfläche) ist eingebaut und auf einer Steuerung geprüft.
+  Originalfirmware nie. Der Einrichtungsassistent zeigt diese Einstellungen und übernimmt sie
+  auf Wunsch (ebenso der Befehl `import-original` in der Konsole der Weboberfläche; auf einer
+  Steuerung geprüft).
 - **Voraussetzung:** eine Firmwaredatei des Herstellers. Wallfree enthält die Originalfirmware
   nicht und kann die installierte nicht auslesen. Schritt für Schritt:
   [Umrüsten auf Wallfree und zurück](umruesten.md).

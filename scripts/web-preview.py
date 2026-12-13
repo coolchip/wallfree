@@ -48,7 +48,8 @@ class Sim:
         self.ext = 16000
         self.params = {"lock_pulse": 500, "wakeup_delay": 30000, "external_current": 16000,
                        "state": 1, "errors": 0}
-        self.sys = {"net_dhcp": True, "net_ip": "192.168.0.8", "net_hostname": ""}
+        self.sys = {"net_dhcp": True, "net_ip": "192.168.0.8", "net_hostname": "",
+                    "setup_done": True}
         self.active = dict(self.sys)
         self.t0 = time.time()
 

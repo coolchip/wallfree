@@ -53,4 +53,8 @@ const char *netcfg_set_text(const char *name, const char *text);
  */
 int netcfg_import_orig(wf_orig_lookup_t lookup, void *ctx, const char **err);
 
+/** Wie netcfg_import_orig(), aber nur Ergebnis in @p out, nichts gespeichert (SOLL-SETUP-03). */
+int netcfg_orig_preview(wf_orig_lookup_t lookup, void *ctx, struct wf_sysconf *out,
+			const char **err);
+
 #endif

@@ -49,6 +49,7 @@ struct wf_sysconf {
 	char ntp_server[WF_NTP_SERVER_MAX + 1]; /**< Name oder IPv4, optional :Port; "" = automatisch */
 	int16_t mcu_temp_offset; /**< 0,1 Grad, zur Prozessortemperatur addiert (SOLL-API-35) */
 	bool modbus_enable;     /**< Modbus-TCP-Server (SOLL-MB-01, F41), ab Werk aus */
+	bool setup_done;        /**< Einrichtungsassistent abgeschlossen (SOLL-SETUP-02) */
 };
 
 /** meter_framing */
