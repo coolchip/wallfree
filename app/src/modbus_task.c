@@ -21,6 +21,7 @@
 #include "meter_task.h"
 #include "modbus_task.h"
 #include "netcfg.h"
+#include "storage.h"
 #include "sysinfo.h"
 
 LOG_MODULE_REGISTER(mbtcp, LOG_LEVEL_INF);
@@ -109,6 +110,19 @@ static int start(void)
 	return 0;
 }
 
+/* Einstellungen schreiben wie HTTP (Lock-Reihenfolge Ladelogik -> Speicher) */
+static void persist(void *ctx, const struct evse_param *p, int32_t v)
+{
+	ARG_UNUSED(ctx);
+	(void)storage_save_param(p, v);
+}
+
+static int net_write(void *ctx, uint16_t a, const uint16_t *v, uint16_t n)
+{
+	ARG_UNUSED(ctx);
+	return netcfg_modbus_write(a, v, n);
+}
+
 /* Werte ausserhalb der Ladelogik */
 static void get_info(struct wf_mb_info *info, const struct wf_sysconf *c)
 {
@@ -132,6 +146,8 @@ static void get_info(struct wf_mb_info *info, const struct wf_sysconf *c)
 		info->netmask = c->netmask;
 	}
 	info->gateway = c->dhcp ? 0 : c->gateway;
+	info->persist = persist;
+	info->net_write = net_write;
 }
 
 static const struct meter_values *get_meter(struct meter_values *mv)

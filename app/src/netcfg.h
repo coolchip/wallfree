@@ -53,6 +53,10 @@ const char *netcfg_set_text(const char *name, const char *text);
  */
 int netcfg_import_orig(wf_orig_lookup_t lookup, void *ctx, const char **err);
 
+/** Modbus (SOLL-MB-22): Register 310..326 bzw. Coil 404 setzen, pruefen und speichern;
+ *  wirkt nach Neustart. @return 0 oder Modbus-Ausnahmecode */
+int netcfg_modbus_write(uint16_t a, const uint16_t *v, uint16_t n);
+
 /** Wie netcfg_import_orig(), aber nur Ergebnis in @p out, nichts gespeichert (SOLL-SETUP-03). */
 int netcfg_orig_preview(wf_orig_lookup_t lookup, void *ctx, struct wf_sysconf *out,
 			const char **err);

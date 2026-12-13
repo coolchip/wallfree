@@ -122,8 +122,8 @@ können Menschen gefährden. Software-Tests belegen keine elektrische Sicherheit
 - MQTT mit Zuständen, Ereignissen und optionaler Stromvorgabe; Home-Assistant-Erkennung
   (Gerät mit Sensoren und Ladestrom-Feld legt sich selbst an); Broker per Name oder Adresse.
 - Modbus TCP wie bei wallbe/Compleo (ab Werk aus, ohne Anmeldung): Registertabelle der
-  wallbe Eco 2.0 für die evcc-Vorlage `wallbe`, Home Assistant oder ioBroker; schreibbar nur
-  Freigabe, Ladestrom und Steuerwerte.
+  wallbe Eco 2.0 für die evcc-Vorlage `wallbe`, Home Assistant oder ioBroker; Freigabe,
+  Ladestrom und Einstellungen schreibbar wie im Original.
 - Energiezähler über RS-485/Modbus RTU zur Anzeige und für evcc: ABB B23, Eastron SDM630,
   Eastron SDM72D-M (beide Versionen). Nicht für Schutzfunktionen.
 - Uhrzeit per Zeitserver (SNTP).

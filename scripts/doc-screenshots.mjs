@@ -92,6 +92,16 @@ await js("localStorage.setItem('wallfree.expert', '1')");
 curl('/credentials', { user: USER, password: PASS });
 cred = [USER, PASS];
 
+// Einrichtungsassistent: oeffnet sich nach dem Festlegen der Zugangsdaten (setup_done = 0)
+await send('Page.navigate', { url: base + '/' });
+await sleep(3000);
+await shot('einrichtung', 'main section');
+await js("document.querySelector('label.check input').click()"); // Hinweise gelesen
+await sleep(300);
+await js("document.querySelector('.wiz-steps li:nth-child(4) button').click()");
+await sleep(1500);
+await shot('einrichtung-schalter', 'main section');
+
 // Zaehler einrichten, Neustart (Simulation startet sich selbst neu)
 curl('/system/config', { meter_type: 2, net_hostname: 'wallfree-garage', setup_done: true });
 curl('/system/restart', {});
@@ -134,7 +144,7 @@ await shot('status-fehler', 'Fehler');
 await shot('status-zaehler', 'Zähler (nur Anzeige)');
 await shot('status-protokoll', 'Ereignisprotokoll', 420);
 await shot('status-ladelogik', 'Ladelogik', 360);
-for (const p of ['laden', 'netzwerk', 'mqtt', 'zaehler', 'zugang']) {
+for (const p of ['laden', 'netzwerk', 'mqtt', 'modbus', 'zaehler', 'zugang']) {
 	await go('#/einstellungen/' + p);
 	await shot('einstellungen-' + p, null, p === 'laden' ? 760 : null);
 }

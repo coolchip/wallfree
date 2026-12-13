@@ -1716,7 +1716,14 @@ class T10Modbus(SimCase):
             self.assertTrue(mb.bit(400))
             self.assertEqual(mb.regs(528), [130])
             with self.assertRaisesRegex(ValueError, "Ausnahme 2"):
-                mb.write(390, 0)
+                mb.write(800, 1)  # kein Werksreset ueber Modbus
+            # Einstellungen wie im Original schreibbar und gespeichert
+            mb.write(330, 17)
+            self.assertEqual(self.sim.get_json("/evse/params", self.auth)["out_function_cr"], 17)
+            mb.write(310, ord("m") | ord("b") << 8)  # Hostname, wirkt nach Neustart
+            cfg = self.sim.get_json("/system/config", self.auth)
+            self.assertEqual(cfg["saved"]["net_hostname"], "mb")
+            self.assertTrue(cfg["restart_required"])
             out = self.shell("modbus")
             self.assertIn("Port offen, 1 Verbindung", out)
             self.assertRegex(out, r"Ausnahmen [1-9]")

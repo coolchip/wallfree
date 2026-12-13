@@ -24,7 +24,8 @@ der [Soll-Spezifikation](soll-spezifikation.md), der Umsetzungsstand in
   Phoenix-Steuerung (Modbus TCP) wird wegen früherer Probleme bewusst nicht empfohlen.
 - **Modbus TCP wie wallbe als Zusatz, ab Werk aus** (Nutzer 2026-12-12, F41, revidiert
   „Modbus TCP entfällt“): für Umrüster, deren Energiemanager die Wallbox bisher über Modbus
-  angesprochen hat; nur Steuerwerte schreibbar, weil Modbus keine Anmeldung kennt.
+  angesprochen hat; Steuerwerte und Einstellungen schreibbar wie im Original (Warnung beim
+  Einschalten), nicht Werksreset, Neustart und Schalter, weil Modbus keine Anmeldung kennt.
 - **Energiezähler über Modbus RTU nur zur Anzeige** (Nutzer 2026-10-21, F28): Messwerte für
   Weboberfläche und evcc; die Steuerung arbeitet ohne Zähler vollständig.
 - **MQTT-Client** (Nutzer 2026-10-21, F30): Zustände als WARP-JSON an einen Broker, Ladestrom

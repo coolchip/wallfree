@@ -10,6 +10,22 @@ static struct wf_mb_state st;
 static struct wf_mb_info info;
 static struct meter_values mv;
 static const struct meter_values *mp;
+static int persisted;
+static struct wf_sysconf net;
+
+static void fake_persist(void *ctx, const struct evse_param *p, int32_t v)
+{
+	ARG_UNUSED(ctx);
+	ARG_UNUSED(p);
+	ARG_UNUSED(v);
+	persisted++;
+}
+
+static int fake_net(void *ctx, uint16_t a, const uint16_t *v, uint16_t n)
+{
+	ARG_UNUSED(ctx);
+	return wf_mb_net_apply(&net, a, v, n);
+}
 static uint8_t resp[WF_MB_ADU_MAX];
 static size_t rn;
 
@@ -25,6 +41,10 @@ static void before(void *f)
 	memset(&info, 0, sizeof(info));
 	info.version = "1.2.3-dev";
 	info.hostname = "wallfree-abcdef";
+	info.persist = fake_persist;
+	info.net_write = fake_net;
+	persisted = 0;
+	wf_sysconf_defaults(&net);
 	memset(&mv, 0, sizeof(mv));
 	mp = NULL;
 }
@@ -192,16 +212,16 @@ ZTEST(api_modbus, test_last_writer_wins)
 	zassert_equal(ev.rt.external_ma, 12500, "Modbus gibt mit letztem Sollwert frei");
 }
 
-/* SOLL-MB-22: nur Steuerwerte schreibbar; Ausnahmen */
+/* SOLL-MB-22: Steuerwerte und Einstellungen schreibbar, nicht Neustart, Werksreset, Schalter */
 ZTEST(api_modbus, test_write_rules_and_exceptions)
 {
-	zassert_equal(wreg(390, 0), WF_MB_EX_ADDRESS, "Schuetzueberwachung nicht schreibbar");
-	zassert_equal(ev.cfg.contactor_monitor, 1);
-	zassert_equal(wreg(327, 0), WF_MB_EX_ADDRESS, "Konfiguration nicht schreibbar");
-	zassert_equal(wreg(100, 0), WF_MB_EX_ADDRESS);
-	zassert_equal(coil(404, false), WF_MB_EX_ADDRESS, "DHCP nicht schreibbar");
+	zassert_equal(wreg(100, 0), WF_MB_EX_ADDRESS, "Status nicht schreibbar");
+	zassert_equal(wreg(800, 1), WF_MB_EX_ADDRESS, "kein Werksreset ueber Modbus");
+	zassert_equal(wreg(801, 63), WF_MB_EX_ADDRESS, "Drehschalter nicht schreibbar");
+	zassert_equal(wreg(802, 0), WF_MB_EX_ADDRESS, "DIP nicht schreibbar");
 	zassert_equal(coil(413, true), WF_MB_EX_ADDRESS, "kein Neustart ueber Modbus");
-	zassert_equal(coil(412, false), WF_MB_EX_ADDRESS, "D abweisen nicht schreibbar");
+	zassert_equal(coil(417, true), WF_MB_EX_ADDRESS, "kein Update ueber Modbus");
+	zassert_equal(persisted, 0);
 
 	uint8_t bad_coil[] = {5, 0x01, 0x91, 0x12, 0x34};
 
@@ -234,12 +254,12 @@ ZTEST(api_modbus, test_write_rules_and_exceptions)
 /* fc 15/16/23: erst pruefen, dann schreiben */
 ZTEST(api_modbus, test_multiple_writes)
 {
-	/* 401..406: 404 ist nicht schreibbar -> nichts geschrieben */
-	uint8_t fc15[] = {15, 0x01, 0x91, 0, 6, 1, 0x3F};
+	/* 408..413: 413 ist nicht schreibbar -> nichts geschrieben */
+	uint8_t fc15[] = {15, 0x01, 0x98, 0, 6, 1, 0x3F};
 
 	req(fc15, sizeof(fc15));
 	zassert_equal(resp[8], WF_MB_EX_ADDRESS);
-	zassert_false(ev.rt.pwm5_request, "nichts halb geschrieben");
+	zassert_false(ev.rt.register_output[3], "nichts halb geschrieben");
 
 	uint8_t fc15ok[] = {15, 0x01, 0x95, 0, 4, 1, 0x05}; /* 405..408 = 1,0,1,0 */
 
@@ -254,10 +274,10 @@ ZTEST(api_modbus, test_multiple_writes)
 	zassert_equal(resp[7], 16);
 	zassert_equal(ev.rt.external_ma, 12000);
 
-	uint8_t fc16bad[] = {16, 0x02, 0x0F, 0, 2, 4, 0, 1, 0, 130};
+	uint8_t fc16bad[] = {16, 0x02, 0x10, 0, 2, 4, 0, 130, 0, 1};
 
 	req(fc16bad, sizeof(fc16bad));
-	zassert_equal(resp[8], WF_MB_EX_ADDRESS, "527 nicht schreibbar");
+	zassert_equal(resp[8], WF_MB_EX_ADDRESS, "529 nicht schreibbar");
 	zassert_equal(ev.rt.external_ma, 12000);
 
 	/* 23: 528 = 140 schreiben, 528..528 lesen */
@@ -351,4 +371,39 @@ ZTEST(api_modbus, test_network)
 	zassert_equal(rd(3, 326), 1);
 	zassert_equal(rd(3, 310), 'w' | 'a' << 8);
 	zassert_true(bit(1, 404));
+}
+
+/* SOLL-MB-22: Einstellungen wie im Original schreibbar und gespeichert (Nutzer 2026-12-13) */
+ZTEST(api_modbus, test_write_settings)
+{
+	zassert_ok(wreg(327, 18));
+	zassert_equal(evse_param_get(&ev, evse_param_find("out_function_er")), 18);
+	zassert_equal(rd(3, 327), 18);
+	zassert_ok(wreg(390, 0));
+	zassert_equal(ev.cfg.contactor_monitor, 0);
+	zassert_equal(persisted, 2, "wie HTTP gespeichert");
+	zassert_equal(wreg(390, 9), WF_MB_EX_VALUE, "Grenzen wie HTTP");
+	zassert_equal(ev.cfg.contactor_monitor, 0);
+	zassert_ok(coil(412, true));
+	zassert_true(ev.cfg.reject_state_d);
+	zassert_equal(persisted, 3);
+
+	/* Netzwerk am Stueck: 310..326 mit fc 16, DHCP ueber Coil 404 */
+	uint8_t fc16[] = {16, 0x01, 0x3B, 0, 4, 8, 0, 10, 0, 0, 0, 0, 0, 5}; /* 315..318 */
+
+	req(fc16, sizeof(fc16));
+	zassert_equal(resp[7], 16);
+	zassert_equal(net.ip, 0x0A000005);
+	zassert_ok(wreg(322, 0));
+	zassert_equal(net.netmask, 0xFFFFFF00u);
+	zassert_equal(wreg(323, 256), WF_MB_EX_VALUE, "Oktett > 255");
+	zassert_ok(coil(404, false));
+	zassert_false(net.dhcp);
+	zassert_ok(wreg(310, 'a' | 'b' << 8));
+	zassert_ok(wreg(311, 'c'));
+	zassert_str_equal(net.hostname, "abc");
+	zassert_equal(persisted, 3, "Netzwerk speichert die Anwendung");
+
+	info.net_write = NULL;
+	zassert_equal(coil(404, true), WF_MB_EX_ADDRESS);
 }

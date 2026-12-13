@@ -703,14 +703,16 @@ const SYS_PARTS = {
 };
 
 const MODBUS_WARN = 'Modbus TCP kennt keine Anmeldung: Jedes Gerät im Netz kann dann Ladestrom, '
-	+ 'Freigabe und Verriegelung steuern. Nur einschalten, wenn das Netz vertrauenswürdig ist. Einschalten?';
+	+ 'Freigabe und Verriegelung steuern und die Einstellungen der Ladelogik und des Netzwerks ändern. '
+	+ 'Nur einschalten, wenn das Netz vertrauenswürdig ist. Einschalten?';
 
 function ModbusInfo() {
 	return html`<p class="muted">Modbus TCP auf Port 502 mit der Registertabelle der wallbe Eco 2.0,
 		z. B. für die evcc-Vorlage <code>wallbe</code>, Home Assistant oder ioBroker mit Modbus-Verbindung.
 		Für evcc mit der Vorlage <code>tinkerforge-warp-ws</code> nicht nötig: Die WARP-Schnittstelle ist
-		immer an. Über Modbus lassen sich nur Freigabe, Ladestrom und Steuerwerte schreiben, keine
-		Einstellungen.</p>
+		immer an. Über Modbus lassen sich wie im Original Freigabe, Ladestrom, Steuerwerte und
+		Einstellungen schreiben (Netzwerk wirkt nach einem Neustart); Neustart, Werksreset und
+		Anmeldedaten nicht.</p>
 		<p class="warn">Modbus TCP kennt keine Anmeldung. Nur in einem vertrauenswürdigen Netz einschalten.</p>`;
 }
 
@@ -1649,7 +1651,8 @@ function Wizard({ setupDone, onDone }) {
 				onChange=${(e) => setModbusOn(e.target.checked)} />
 				Modbus TCP wie wallbe/Compleo einschalten (Port 502)</label>
 			${modbus && html`<div class="wiz-note warn"><b>Achtung:</b> Modbus TCP kennt keine Anmeldung. Jedes
-				Gerät im Netz kann dann Ladestrom und Freigabe setzen und die Messwerte lesen. Nur in einem
+				Gerät im Netz kann dann Ladestrom und Freigabe setzen, Einstellungen ändern und die Messwerte
+				lesen. Nur in einem
 				vertrauenswürdigen Netz einschalten und nur, wenn der Energiemanager es braucht.</div>`}
 			<${Msg} m=${msg} />
 			<p class="muted msg">Wirkt sofort; später änderbar unter Einstellungen → Modbus.</p>`,

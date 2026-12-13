@@ -91,6 +91,8 @@ führt durch die Einstellungen, die sich gegenüber der Originalfirmware untersc
 **Bis zum Abschluss lädt die Ladestation nicht**, auch nicht mit dem Schlüsselschalter. Solange
 die Einrichtung offen ist, weist eine Leiste oben auf jeder Seite darauf hin.
 
+![Einrichtungsassistent, erster Schritt](bilder/einrichtung.png)
+
 1. **Hinweise:** lesen und „Gelesen und verstanden“ ankreuzen.
 2. **Modbus:** Modbus TCP wie bei wallbe/Compleo bei Bedarf einschalten
    ([7.4](#74-modbus)).
@@ -102,6 +104,9 @@ die Einrichtung offen ist, weist eine Leiste oben auf jeder Seite darauf hin.
    Originalfirmware, entfällt der Schritt.
 4. **Schalter:** Bild von Drehschalter und DIP-Schaltern mit Hinweisen zu widersprüchlichen
    Stellungen und typischen Einstellungen. Die Steuerung liest die Schalter nur beim Start.
+
+   ![Schritt Schalter](bilder/einrichtung-schalter.png)
+
 5. **Frontanzeige:** wann die Farben des Leuchtrings leuchten; die Vorlage „wie wallbe Eco 2.0“
    stellt grün = bereit, blau = lädt, rot = Störung ein.
 6. **Fertig:** Zusammenfassung; **Einrichtung abschließen** gibt das Laden frei.
@@ -502,13 +507,16 @@ Compleo. Das brauchen Sie nur, wenn Sie die Wallbox wie vorher über Modbus ansp
 möchten, z. B. mit der evcc-Vorlage `wallbe`, mit Home Assistant oder ioBroker über eine
 Modbus-Verbindung. Die Registeradressen entsprechen denen der wallbe Eco 2.0 (Port 502).
 
+![Einstellungen › Modbus](bilder/einstellungen-modbus.png)
+
 | Parameter | Werk | Beschreibung |
 | --- | --- | --- |
-| Modbus TCP einschalten (`modbus_enable`) | aus | Öffnet Port 502. Die Seite fragt vor dem Einschalten nach. **Modbus TCP kennt keine Anmeldung: Jedes Gerät im Netz kann dann Ladestrom, Freigabe und Verriegelung steuern.** Nur in einem vertrauenswürdigen Netz einschalten. |
+| Modbus TCP einschalten (`modbus_enable`) | aus | Öffnet Port 502. Die Seite fragt vor dem Einschalten nach. **Modbus TCP kennt keine Anmeldung: Jedes Gerät im Netz kann dann Ladestrom, Freigabe und Verriegelung steuern und Einstellungen ändern.** Nur in einem vertrauenswürdigen Netz einschalten. |
 
 Über Modbus lassen sich Zustände, Fehler, Ein- und Ausgänge, Zählerwerte und Einstellungen
-lesen. Schreiben lassen sich nur Freigabe, Ladestrom und andere Steuerwerte, keine
-Einstellungen. Freigabe und Ladestrom über Modbus und die Vorgabe über die Weboberfläche,
+lesen. Schreiben lassen sich wie im Original Freigabe, Ladestrom, andere Steuerwerte und
+die Einstellungen der Ladelogik und des Netzwerks (Netzwerk wirkt nach einem Neustart), nicht
+aber Neustart, Werksreset, Anmeldedaten, Drehschalter und DIP-Schalter. Freigabe und Ladestrom über Modbus und die Vorgabe über die Weboberfläche,
 evcc oder MQTT sind dieselbe Vorgabe: Es gilt, wer zuletzt geschrieben hat. Bricht die
 Modbus-Verbindung ab, bleibt die zuletzt geschriebene Vorgabe stehen. Es sind höchstens
 zwei Verbindungen gleichzeitig möglich.

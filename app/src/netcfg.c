@@ -19,6 +19,7 @@
 #include <zephyr/net/ethernet.h>
 #include <zephyr/net/hostname.h>
 #include <zephyr/net/socket.h>
+#include <wallfree/api/modbus.h>
 #include "evse_task.h"
 #include "hw.h"
 #include "mqtt_task.h"
@@ -448,6 +449,29 @@ const char *netcfg_set_text(const char *name, const char *text)
 	k_mutex_unlock(&mtx);
 	after_commit();
 	return err;
+}
+
+int netcfg_modbus_write(uint16_t a, const uint16_t *v, uint16_t n)
+{
+	k_mutex_lock(&mtx, K_FOREVER);
+	struct wf_sysconf next = saved;
+	int ex = wf_mb_net_apply(&next, a, v, n);
+	const char *err = NULL;
+
+	if (ex == 0) {
+		err = wf_sys_check(&next);
+		if (err == NULL) {
+			err = commit(&next);
+		}
+		ex = err == NULL ? 0 : WF_MB_EX_VALUE;
+	}
+	k_mutex_unlock(&mtx);
+	if (err != NULL) {
+		LOG_WRN("Modbus: Netzwerk ab %u abgelehnt: %s", a, err);
+	} else if (ex == 0) {
+		LOG_INF("Modbus: Netzwerk ab %u gespeichert (wirkt nach Neustart)", a);
+	}
+	return ex;
 }
 
 int netcfg_orig_preview(wf_orig_lookup_t lookup, void *ctx, struct wf_sysconf *out,

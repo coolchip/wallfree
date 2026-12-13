@@ -254,27 +254,28 @@ Punkte, die die Spezifikation offen ließ. Alle vom Nutzer bestätigt, außer wo
 
 ### Einrichtungsassistent
 
-Festlegungen zu SOLL-SETUP-* (F42), **zu bestätigen**:
+Festlegungen zu SOLL-SETUP-* (F42); Sperre auch für den Schlüssel und Assistent nur nach dem Wechsel von der Originalfirmware, nicht nach einem Wallfree-Update, bestätigt (Nutzer 2026-12-13), die übrigen **zu bestätigen**:
 
 | Punkt | Umsetzung | Grund |
 | --- | --- | --- |
 | Merker | Systemparameter `setup_done` (Kennung 3034), sofort wirksam | gehört zur Steuerung, nicht zum Browser: gilt für jeden Browser und ohne Weboberfläche |
 | Sperre | eigener Merker der Ladelogik (`rt.setup_block`, Eingang `pause_setup` der Stromvorgabe), nur von der Anwendung gesetzt; nicht in der Parametertabelle | die Pause-Anforderung 468 schreiben evcc, MQTT und Modbus; über sie ließe sich die Sperre aufheben |
 | Freigabe | `setup_done` 0 -> 1 hebt die Sperre nach dem Speichern auf, außerhalb der Sperre der Systemparameter | die Sperre der Ladelogik nie unter der Sperre der Systemparameter nehmen (Reihenfolge wie die anderen Threads) |
-| Umstieg von älteren Versionen | fehlt `setup_done` im Speicher und gibt es eigene Zugangsdaten, wird beim Start `setup_done` = 1 gespeichert | wer schon mit Wallfree lädt, soll durch ein Update nicht angehalten werden |
+| Update (bestätigt) | fehlt `setup_done` im Speicher und gibt es eigene Zugangsdaten, wird beim Start `setup_done` = 1 gespeichert | ein Update über die Weboberfläche setzt eigene Zugangsdaten voraus; ohne sie kommt die Steuerung von der Originalfirmware |
+| Werksreset | löscht `setup_done` mit allen Einstellungen; der Assistent kommt wieder | danach gelten Werkseinstellungen (z. B. LD 3), wie nach dem Umrüsten |
 | Übernahme über HTTP | `GET`/`POST /system/original`, dieselben Funktionen wie Shell `import-original`; die Vorschau liest ohne Sperre der Ladelogik und ist auch während des Ladens möglich | der Assistent zeigt erst, was übernommen würde; übernommen wird nur im sicheren Zustand (Löschen von Sektor 7 möglich) |
 | Gezeigte Felder | Ausgänge, Eingänge, Schützüberwachung, Netzwerk; übernommen werden alle Felder nach SOLL-NVM-10 (auch Verriegelungszeiten, Status D, Überstrom) | Zahlenwerte ohne Auswahlliste sagen Anwendern wenig |
 | Gelesene Hinweise | nur im Browser (`localStorage`) | Komfort; die Bestätigung selbst ist „Einrichtung abschließen“ |
 
 ### Modbus TCP
 
-Festlegungen zu SOLL-MB-* (F41); Unit-ID, zwei Verbindungen und Register 100 bestätigt (Nutzer 2026-12-13), die übrigen **zu bestätigen**:
+Festlegungen zu SOLL-MB-* (F41); Unit-ID, Schreibrechte, Ausfallreaktion, Verbindungen und Register 100 bestätigt (Nutzer 2026-12-13), die übrigen **zu bestätigen**:
 
 | Punkt | Umsetzung | Grund |
 | --- | --- | --- |
 | Unit-ID (bestätigt) | jede wird beantwortet, die Antwort trägt die angefragte | das Original nutzt 255; evcc und Hausautomationen senden je nach Vorlage 1 oder 255, ein Gateway gibt es nicht |
-| Konfiguration | über Modbus nur lesbar; schreibbar nur Steuerwerte der Laufzeit (10.2) und `lock_state` | Modbus TCP ohne Anmeldung (SOLL-MB-22, [ABW]) |
-| Ausfallreaktion | keine; Freigabe und Sollstrom bleiben nach Verbindungsabbruch | wie Original; ein Zeitgeber würde Pausen der Energiemanager als Ausfall werten |
+| Schreibrechte (bestätigt) | wie im Original Steuerwerte und Einstellungen; Konfiguration über `evse_param_set` mit denselben Grenzen wie HTTP und `storage_save_param`; Netzwerk über `netcfg_modbus_write` (Prüfung wie HTTP, eine fc-16-Anfrage als Ganzes, wirkt nach Neustart); nicht Neustart, Update, Werksreset, Drehschalter, DIP | Nutzer: wie Original, mit Warnung beim Einschalten; Werksreset gäbe die Anmeldedaten frei, Schalter würden die Grenzen der Installation aufheben (SOLL-MB-22, [ABW]) |
+| Ausfallreaktion (bestätigt) | keine; Freigabe und Sollstrom bleiben nach Verbindungsabbruch | wie Original; ein Zeitgeber würde Pausen der Energiemanager als Ausfall werten |
 | Verbindungen (bestätigt) | höchstens 2, die dritte wird sofort geschlossen; 120 s ohne Anfrage trennt | jede Verbindung kostet einen Netz-Kontext (672 B); evcc und eine Hausautomation reichen; ohne Trennen blieben verlorene Verbindungen belegt |
 | Netz-Kontexte | `NET_MAX_CONN`/`NET_MAX_CONTEXTS` 12 -> 14, `ZVFS_OPEN_MAX` 18 -> 20 | Port und eine Verbindung zusätzlich, ohne den Spielraum für HTTP, WebSocket und MQTT zu verkleinern |
 | Sollstrom 528 und Freigabe 400 | kein eigener Slot, beide schreiben `external` (SOLL-MB-21); der Modbus-Stand wird bei jeder Anfrage mit dem Slot abgeglichen | ein eigener Slot würde HTTP und Modbus gegeneinander begrenzen statt „letzter Schreiber gewinnt“ |
@@ -299,7 +300,7 @@ unterbrochene Verdichten wie ein Erststart aus. Getestetes Verhalten bei Stromau
 
 ## Ressourcen
 
-Stand 2026-12-13 (mit Modbus TCP und Einrichtungsassistent), `-Os`, Assert-Texte ohne Ausdruck und Meldung, System-Heap 512 B, Shell nur über die Konsole, Log-Ring 2 KB, 14 Netz-Kontexte: **304 000 B Flash** (92,8 % von 320 KB), **123 900 B RAM** (94,5 %).
+Stand 2026-12-13 (mit Modbus TCP und Einrichtungsassistent), `-Os`, Assert-Texte ohne Ausdruck und Meldung, System-Heap 512 B, Shell nur über die Konsole, Log-Ring 2 KB, 14 Netz-Kontexte: **305 044 B Flash** (93,1 % von 320 KB), **123 900 B RAM** (94,5 %).
 Reserven und Einsparmöglichkeiten: [Architektur](architektur.md#5-speicherbudget).
 
 | Anteil (gemessen beim Hinzufügen) | Flash | RAM |
@@ -316,11 +317,11 @@ Reserven und Einsparmöglichkeiten: [Architektur](architektur.md#5-speicherbudge
 | Ladelogik `lib/evse` (Code und Konstanten inkl. Parametertabelle mit Hilfetexten) | 15,7 KB | – |
 | MQTT: Zephyr-Bibliothek (3.1.1, TCP) 4,2 KB, Thread und Anbindung, Parameter (8 Werte mit Hilfetext), `/mqtt/state`, Shell, Weboberfläche | 9,1 KB | 5,1 KB (Stack 2 KB, Puffer 0,9 KB, Client, Status, Konfigurationskopien) |
 | Verlauf (Ringpuffer 1,2 KB) und Gliederung der Weboberfläche in Bereiche (gzip +2,9 KB) | 5,3 KB | 1,5 KB |
-| Modbus TCP: Protokollmodul, Server-Thread, Parameter, Shell, Weboberfläche; 2 zusätzliche Netz-Kontexte (1,9 KB RAM) | 4,7 KB | 4,4 KB (Stack 1,5 KB, Empfangspuffer 2 x 260 B, Antwortpuffer) |
+| Modbus TCP: Protokollmodul, Server-Thread, Parameter, Shell, Weboberfläche; 2 zusätzliche Netz-Kontexte (1,9 KB RAM); Schreiben von Einstellungen 1 KB | 5,7 KB | 4,4 KB (Stack 1,5 KB, Empfangspuffer 2 x 260 B, Antwortpuffer) |
 | Einrichtungsassistent: Weboberfläche (gzip, Schalterbild, Hinweise, Leuchtring) 7,2 KB, `/system/original`, Sperre, `setup_done` 1 KB | 8,2 KB | 0,1 KB |
 | Energiezähler: UART-Treiber 2,1 KB, Zephyr-Modbus 2,7 KB, Interrupttabelle 1 KB, Zählermodul 1,4 KB, JSON/API/Shell/Parameter 2,9 KB, Weboberfläche 1,4 KB, Rest (Treiberanteile) | 15,2 KB | 3,9 KB (Stack 1,3 KB, Modbus-Kontext 1 KB, Zählerzustand, WebSocket-Rahmen) |
 
-Reserve rund **23 KB Flash und 7 KB RAM**. Der RAM ist bis auf die Stacks statisch belegt
+Reserve rund **22 KB Flash und 7 KB RAM**. Der RAM ist bis auf die Stacks statisch belegt
 (kein Wachstum zur Laufzeit); Stacks haben MPU-Schutz (Überlauf -> Fault -> sicherer Zustand),
 ihre Auslastung auf dem Testgerät steht in der Tabelle unten (`threads`). Weitere
 Einsparungen in der [Architektur](architektur.md#5-speicherbudget).

@@ -25,8 +25,8 @@ genaue Festlegung jedes Punkts steht in der [Soll-Spezifikation](soll-spezifikat
   nicht mehr. evcc wird über die Vorlage `tinkerforge-warp-ws` angebunden.
 - **Modbus TCP ist ab Werk aus** und lässt sich unter Einstellungen → Modbus einschalten. Die
   Registeradressen entsprechen der wallbe Eco 2.0 (Port 502). Abweichungen: Über Modbus
-  lassen sich nur Freigabe, Ladestrom, Verfügbarkeit, Pause, Verriegeln und die
-  Register-Ausgänge schreiben, keine Einstellungen, kein Neustart und kein Werksreset, weil
+  lassen sich Steuerwerte und Einstellungen wie im Original schreiben, aber kein Neustart,
+  kein Werksreset und keine Drehschalter- oder DIP-Stellung, weil
   Modbus keine Anmeldung kennt. Jede Unit-ID wird beantwortet. Steckt ein Fahrzeug in Zustand C,
   ohne dass Strom erlaubt ist, meldet Register 100 `B` statt `C` (wie die WARP-Schnittstelle;
   sonst schaltet evcc das Laden in einer Schleife ein und aus). Felder für OCPP, RFID und den

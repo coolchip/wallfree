@@ -13,7 +13,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <wallfree/api/sysconf.h>
 #include <wallfree/evse/charger.h>
+#include <wallfree/evse/param.h>
 #include <wallfree/meter/meter.h>
 
 #ifdef __cplusplus
@@ -38,6 +40,13 @@ struct wf_mb_info {
 	uint8_t mac[6];
 	bool dhcp;
 	uint32_t ip, netmask, gateway; /**< a.b.c.d als (a << 24) | ... */
+	/* Schreiben von Einstellungen (wie Original, F41); NULL = nicht schreibbar */
+	void *ctx;
+	/** persistenten Parameter speichern, nachdem er gesetzt ist */
+	void (*persist)(void *ctx, const struct evse_param *p, int32_t v);
+	/** Netzwerk (310..326, 404) setzen und speichern, wirkt nach Neustart;
+	 *  @return 0 oder Ausnahmecode (z. B. wf_mb_net_apply, Pruefung abgelehnt) */
+	int (*net_write)(void *ctx, uint16_t a, const uint16_t *v, uint16_t n);
 };
 
 /** Zustand des Servers ueber alle Verbindungen (nur RAM) */
@@ -82,6 +91,14 @@ uint16_t wf_mb_read_reg(struct wf_mb_state *s, const struct evse *e, evse_ms_t n
 /** Inhalt eines Bits (fc 1/2) */
 bool wf_mb_read_bit(struct wf_mb_state *s, const struct evse *e, const struct wf_mb_info *info,
 		    uint16_t a);
+
+/**
+ * Register 310..326 (Hostname 10 Zeichen, IP, Netzmaske, Gateway je Oktett) bzw. Coil 404
+ * (DHCP, v != 0) ab @p a in @p c eintragen, ohne Pruefung der Gesamtkonfiguration.
+ * Ein Hostname mit mehr als 10 Zeichen wird dabei auf 10 gekuerzt.
+ * @return 0 oder WF_MB_EX_ADDRESS / WF_MB_EX_VALUE
+ */
+int wf_mb_net_apply(struct wf_sysconf *c, uint16_t a, const uint16_t *v, uint16_t n);
 
 /** Fehlerbits wie Register 107 bzw. 155 des Originals */
 uint16_t wf_mb_err107(const struct evse *e);

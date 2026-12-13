@@ -292,9 +292,38 @@ bool wf_mb_read_bit(struct wf_mb_state *s, const struct evse *e, const struct wf
 
 /* ------------------------------------------------------------ Schreiben */
 
-/* Schreibbar sind nur Steuerwerte (F41), keine Konfiguration */
+/* Konfiguration mit Feldnummer @p a als Register (keine 0/1-Werte, die sind Coils) */
+static const struct evse_param *reg_param(uint16_t a)
+{
+	for (size_t i = 0; i < evse_param_count(); i++) {
+		const struct evse_param *p = evse_param_at(i);
+
+		if (p->orig_field == a && p->kind == EVSE_PK_CONFIG && !(p->min == 0 && p->max == 1)) {
+			return p;
+		}
+	}
+	return NULL;
+}
+
+static bool net_reg(uint16_t a)
+{
+	return a >= 310 && a <= 326;
+}
+
+/* wie Original: Sollstrom, Konfiguration und Netzwerk (F41, Nutzer 2026-12-13) */
+static bool reg_writable(uint16_t a)
+{
+	return a == 528 || net_reg(a) || reg_param(a) != NULL;
+}
+
+/* Steuerwerte, DHCP und Konfiguration 0/1; nicht Neustart, Update, Werksreset (SOLL-MB-22) */
 static bool bit_writable(uint16_t a)
 {
+	const struct evse_param *p = bit_param(a);
+
+	if (a == 404 || (p != NULL && p->kind == EVSE_PK_CONFIG)) {
+		return true;
+	}
 	switch (a) {
 	case 400: /* Freigabe */
 	case 401: /* 5 % */
@@ -318,8 +347,31 @@ static int param_ex(int err)
 	return err == EVSE_PARAM_OK ? 0 : err == EVSE_PARAM_E_RANGE ? WF_MB_EX_VALUE : WF_MB_EX_FAILURE;
 }
 
-static int write_bit(struct wf_mb_state *s, struct evse *e, evse_ms_t now, uint16_t a, bool v)
+static int net_write(const struct wf_mb_info *info, uint16_t a, const uint16_t *v, uint16_t n)
 {
+	return info->net_write != NULL ? info->net_write(info->ctx, a, v, n) : WF_MB_EX_ADDRESS;
+}
+
+/* gesetzten Wert speichern wie HTTP (persistente Konfiguration) */
+static int set_param(struct evse *e, evse_ms_t now, const struct wf_mb_info *info,
+		     const struct evse_param *p, int32_t v)
+{
+	int err = evse_param_set(e, p, v, now);
+
+	if (err == EVSE_PARAM_OK && evse_param_persistent(p) && info->persist != NULL) {
+		info->persist(info->ctx, p, v);
+	}
+	return param_ex(err);
+}
+
+static int write_bit(struct wf_mb_state *s, struct evse *e, evse_ms_t now,
+		     const struct wf_mb_info *info, uint16_t a, bool v)
+{
+	if (a == 404) {
+		uint16_t w = v;
+
+		return net_write(info, a, &w, 1);
+	}
 	if (a == 400) {
 		s->enabled = v;
 		return param_ex(apply(s, e, now));
@@ -329,17 +381,56 @@ static int write_bit(struct wf_mb_state *s, struct evse *e, evse_ms_t now, uint1
 	}
 	const struct evse_param *p = bit_param(a);
 
-	return p != NULL ? param_ex(evse_param_set(e, p, v ? 1 : 0, now)) : WF_MB_EX_ADDRESS;
+	return p != NULL ? set_param(e, now, info, p, v ? 1 : 0) : WF_MB_EX_ADDRESS;
 }
 
-static int write_reg(struct wf_mb_state *s, struct evse *e, evse_ms_t now, uint16_t a, uint16_t v)
+/* einzelnes Register ausser Netzwerk (das schreibt der Aufrufer am Stueck) */
+static int write_reg(struct wf_mb_state *s, struct evse *e, evse_ms_t now,
+		     const struct wf_mb_info *info, uint16_t a, uint16_t v)
 {
 	if (a != 528) {
-		return WF_MB_EX_ADDRESS;
+		const struct evse_param *p = reg_param(a);
+
+		return p != NULL ? set_param(e, now, info, p, v) : WF_MB_EX_ADDRESS;
 	}
 	/* wie Original: ueber dem Hoechstwert saettigen, unter 6 A Sperre */
 	s->setpoint = v > SETPOINT_MAX ? SETPOINT_MAX : v;
 	return param_ex(apply(s, e, now));
+}
+
+int wf_mb_net_apply(struct wf_sysconf *c, uint16_t a, const uint16_t *v, uint16_t n)
+{
+	char host[11];
+
+	memset(host, 0, sizeof(host));
+	strncpy(host, c->hostname, 10);
+	for (uint16_t i = 0; i < n; i++) {
+		uint16_t ai = (uint16_t)(a + i);
+
+		if (ai == 404) {
+			c->dhcp = v[i] != 0;
+			continue;
+		}
+		if (ai >= 310 && ai <= 314) {
+			host[2 * (ai - 310)] = (char)(v[i] & 0xFF); /* erstes Zeichen im Low-Byte */
+			host[2 * (ai - 310) + 1] = (char)(v[i] >> 8);
+			continue;
+		}
+		if (ai < 315 || ai > 326) {
+			return WF_MB_EX_ADDRESS;
+		}
+		if (v[i] > 255) {
+			return WF_MB_EX_VALUE;
+		}
+		uint32_t *f = ai < 319 ? &c->ip : ai < 323 ? &c->netmask : &c->gateway;
+		unsigned int sh = 8u * (3u - (unsigned int)((ai - 315) % 4));
+
+		*f = (*f & ~(0xFFu << sh)) | ((uint32_t)v[i] << sh);
+	}
+	if (a <= 314 && (uint32_t)a + n > 310) {
+		strcpy(c->hostname, host); /* bis zum ersten NUL */
+	}
+	return 0;
 }
 
 /* ------------------------------------------------------------ Rahmen */
@@ -471,7 +562,7 @@ size_t wf_mb_handle(struct wf_mb_state *s, struct evse *e, evse_ms_t now,
 			break;
 		}
 		s->writes++;
-		ex = write_bit(s, e, now, a, v == 0xFF00);
+		ex = write_bit(s, e, now, info, a, v == 0xFF00);
 		memcpy(out, pdu + 1, 4); /* Echo */
 		len = 4;
 		break;
@@ -481,14 +572,14 @@ size_t wf_mb_handle(struct wf_mb_state *s, struct evse *e, evse_ms_t now,
 			ex = WF_MB_EX_VALUE;
 			break;
 		}
-		uint16_t a = be16(pdu + 1);
+		uint16_t a = be16(pdu + 1), v = be16(pdu + 3);
 
-		if (a != 528) {
+		if (!reg_writable(a)) {
 			ex = WF_MB_EX_ADDRESS;
 			break;
 		}
 		s->writes++;
-		ex = write_reg(s, e, now, a, be16(pdu + 3));
+		ex = net_reg(a) ? net_write(info, a, &v, 1) : write_reg(s, e, now, info, a, v);
 		memcpy(out, pdu + 1, 4);
 		len = 4;
 		break;
@@ -510,7 +601,8 @@ size_t wf_mb_handle(struct wf_mb_state *s, struct evse *e, evse_ms_t now,
 		}
 		s->writes += ex == 0;
 		for (uint16_t i = 0; i < q && ex == 0; i++) {
-			ex = write_bit(s, e, now, (uint16_t)(a + i), (pdu[6 + i / 8] >> (i % 8)) & 1);
+			ex = write_bit(s, e, now, info, (uint16_t)(a + i),
+				       (pdu[6 + i / 8] >> (i % 8)) & 1);
 		}
 		memcpy(out, pdu + 1, 4);
 		len = 4;
@@ -538,11 +630,27 @@ size_t wf_mb_handle(struct wf_mb_state *s, struct evse *e, evse_ms_t now,
 			break;
 		}
 		for (uint16_t i = 0; i < q && ex == 0; i++) {
-			ex = (uint16_t)(a + i) == 528 ? 0 : WF_MB_EX_ADDRESS;
+			ex = reg_writable((uint16_t)(a + i)) ? 0 : WF_MB_EX_ADDRESS;
 		}
 		s->writes += ex == 0;
+		/* Netzwerk zuerst und am Stueck: IP und Maske werden zusammen geprueft */
+		uint16_t n0 = a < 310 ? 310 : a;
+		uint16_t n1 = (uint32_t)a + q - 1 > 326 ? 326 : (uint16_t)(a + q - 1);
+
+		if (ex == 0 && n0 <= n1) {
+			uint16_t v[17];
+
+			for (uint16_t k = n0; k <= n1; k++) {
+				v[k - n0] = be16(pdu + w + 5 + 2 * (k - a));
+			}
+			ex = net_write(info, n0, v, (uint16_t)(n1 - n0 + 1));
+		}
 		for (uint16_t i = 0; i < q && ex == 0; i++) {
-			ex = write_reg(s, e, now, (uint16_t)(a + i), be16(pdu + w + 5 + 2 * i));
+			uint16_t ai = (uint16_t)(a + i);
+
+			if (!net_reg(ai)) {
+				ex = write_reg(s, e, now, info, ai, be16(pdu + w + 5 + 2 * i));
+			}
 		}
 		if (ex != 0) {
 			break;
