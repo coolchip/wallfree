@@ -1828,6 +1828,13 @@ class T11Einrichtung(SimCase):
         self.assertEqual(r.status, 200, r)
 
     def test_04_abschluss_gibt_frei(self):
+        # "Gelesen und verstanden" liegt auf der Steuerung und hebt die Sperre nicht auf
+        cfg = self.sim.get_json("/system/config", self.auth)
+        self.assertFalse(cfg["saved"]["setup_read"])
+        r = self.sim.request("POST", "/system/config", {"setup_read": True}, auth=self.auth)
+        self.assertEqual(r.status, 200, r)
+        cfg = self.sim.get_json("/system/config", self.auth)
+        self.assertTrue(cfg["saved"]["setup_read"] and cfg["active"]["setup_read"], cfg)
         self.shell("sim cable 32")
         self.shell("sim car C")
         time.sleep(2)

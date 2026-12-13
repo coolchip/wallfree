@@ -37,6 +37,7 @@ static const struct wf_syspar pars[] = {
 	 "Modbus TCP einschalten (wie wallbe/Compleo, Port 502, ohne Anmeldung)"},
 	{"setup_done", 3034, WF_SYS_BOOL,
 	 "Einrichtung abgeschlossen (bis dahin ist das Laden pausiert)"},
+	{"setup_read", 3035, WF_SYS_BOOL, "Hinweise des Einrichtungsassistenten gelesen"},
 };
 #define N_PARS (sizeof(pars) / sizeof(pars[0]))
 
@@ -361,7 +362,7 @@ static bool *bool_field(struct wf_sysconf *c, uint16_t id)
 	return id == 3010 ? &c->dhcp
 		: id == 3020 ? &c->mqtt_enable : id == 3028 ? &c->ntp_enable
 		: id == 3030 ? &c->mqtt_discovery : id == 3033 ? &c->modbus_enable
-		: id == 3034 ? &c->setup_done
+		: id == 3034 ? &c->setup_done : id == 3035 ? &c->setup_read
 		: &c->mqtt_commands;
 }
 
@@ -476,6 +477,7 @@ void wf_sys_take_live(struct wf_sysconf *dst, const struct wf_sysconf *src)
 	dst->mcu_temp_offset = src->mcu_temp_offset;
 	dst->modbus_enable = src->modbus_enable;
 	dst->setup_done = src->setup_done;
+	dst->setup_read = src->setup_read;
 }
 
 void wf_sys_json(const struct wf_sysconf *c, struct wf_jbuf *b)

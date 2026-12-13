@@ -50,6 +50,7 @@ struct wf_sysconf {
 	int16_t mcu_temp_offset; /**< 0,1 Grad, zur Prozessortemperatur addiert (SOLL-API-35) */
 	bool modbus_enable;     /**< Modbus-TCP-Server (SOLL-MB-01, F41), ab Werk aus */
 	bool setup_done;        /**< Einrichtungsassistent abgeschlossen (SOLL-SETUP-02) */
+	bool setup_read;        /**< Hinweise des Assistenten gelesen (SOLL-SETUP-01) */
 };
 
 /** meter_framing */
@@ -77,7 +78,7 @@ struct wf_syspar {
 };
 
 #define WF_SYS_ID_FIRST 3010
-#define WF_SYS_ID_LIVE  3020 /**< ab hier sofort wirksam (mqtt_*, ntp_*, mcu_temp_offset, modbus_enable) */
+#define WF_SYS_ID_LIVE  3020 /**< ab hier sofort wirksam (mqtt_*, ntp_*, mcu_temp_offset, modbus_enable, setup_*) */
 
 void wf_sysconf_defaults(struct wf_sysconf *c);
 size_t wf_sys_count(void);

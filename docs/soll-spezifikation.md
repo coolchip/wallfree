@@ -702,6 +702,7 @@ abgelehnt (E14). Namen sind Vorschläge (WARP-angelehnt, englisch).
 | `mqtt_commands` | 0/1 | 0..1 | 0 | ja | – | nein | SOLL-MQTT-20 |
 | `modbus_enable` | 0/1 | 0..1 | 0 | ja | – | nein | SOLL-MB-01 |
 | `setup_done` | 0/1 | 0..1 | 0 | ja | – | nein | SOLL-SETUP-01 |
+| `setup_read` | 0/1 | 0..1 | 0 | ja | – | nein | SOLL-SETUP-01 |
 
 Netz- und Systemparameter (`net_*`) wirken **nach einem Neustart**
 (`POST /system/restart` oder Shell); bis dahin läuft die beim Start angewandte Konfiguration.
@@ -716,8 +717,8 @@ gleiche Adresse für Router/DHCP wie im Original und keine ARP-Verzögerung beim
 Bootloader und Wallfree ([Bootloader](../../wallbe2/docs/bootloader.md#update-betrieb-bootloader-box-t-firmware-081)).
 Die Zählerparameter (`meter_*`) wirken ebenfalls nach einem Neustart (evcc liest die
 Fähigkeiten nur beim Verbinden, SOLL-MTR-30). Die MQTT-Parameter (`mqtt_*`) wirken **sofort**: Die
-Verbindung zum Broker wird mit den neuen Werten neu aufgebaut (SOLL-MQTT-31). `modbus_enable`
-und `setup_done` wirken ebenfalls sofort (SOLL-MB-01, SOLL-SETUP-02).
+Verbindung zum Broker wird mit den neuen Werten neu aufgebaut (SOLL-MQTT-31). `modbus_enable`,
+`setup_done` und `setup_read` wirken ebenfalls sofort (SOLL-MB-01, SOLL-SETUP-02).
 
 Feste Konstanten (keine Parameter, Änderung nur nach Absprache): Anlauf 5 s (E9),
 Frist geordnetes Ende 5 s (E7), Überstrom 1,25 x/5 s und 1,1 x/95 s (E22), Werksreset
@@ -1110,7 +1111,7 @@ diese Punkte, bevor die Ladestation lädt.
 
 | Kennung | Anforderung | Quelle |
 | --- | --- | --- |
-| SOLL-SETUP-01 | Systemparameter `setup_done` (0/1, ab Werk 0, sofort wirksam). Die Weboberfläche öffnet nach der Anmeldung den Assistenten, solange `setup_done` = 0, und zeigt sonst einen Hinweis mit Verweis auf ihn. Schritte: Hinweise (bestätigen), Modbus (`modbus_enable` mit Warnung), bisherige Einstellungen (SOLL-SETUP-03), Schalter (Stellung und Hinweise), Frontanzeige; „Einrichtung abschließen“ setzt `setup_done` = 1. Unter System lässt sich der Assistent erneut starten. | F42 |
+| SOLL-SETUP-01 | Systemparameter `setup_done` (0/1, ab Werk 0, sofort wirksam). Die Weboberfläche öffnet nach der Anmeldung den Assistenten, solange `setup_done` = 0, und zeigt sonst einen Hinweis mit Verweis auf ihn. Schritte: Hinweise (bestätigen; „Gelesen und verstanden“ steht in `setup_read`, 0/1, ab Werk 0, sofort wirksam, hebt die Sperre nicht auf), Modbus (`modbus_enable` mit Warnung), bisherige Einstellungen (SOLL-SETUP-03), Schalter (Stellung und Hinweise), Frontanzeige; „Einrichtung abschließen“ setzt `setup_done` = 1. Unter System lässt sich der Assistent erneut starten. | F42 |
 | SOLL-SETUP-02 | Solange `setup_done` = 0, gilt eine **Stromsperre** wie bei einer Pause (SOLL-CUR-11): kein Laden, auch nicht mit dem Schlüssel (D7). Keine Schnittstelle hebt sie anders auf als über `setup_done` (`POST /system/config`, Shell `sys set`); die Pause-Anforderung (468) ist davon getrennt. `setup_done` = 1 gibt sofort frei. Ein Werksreset setzt `setup_done` zurück. Eine Steuerung, die mit einer Version ohne `setup_done` eigene Zugangsdaten bekommen hat, gilt beim ersten Start als eingerichtet (ein Update hält keine laufende Ladestation an). | F42 |
 | SOLL-SETUP-03 | `GET /system/original`: Einstellungen der Originalsteuerung aus Sektor 3 ansehen, ohne etwas zu ändern: `{"available": true, "params": {Name: Wert, ...}, "network": {"net_dhcp", "net_ip", "net_netmask", "net_gateway"}}` mit denselben Feldern und Umrechnungen wie SOLL-NVM-10 (nicht gespeichert = 0); ohne gültigen Sektor 3 `{"available": false}`. `POST /system/original` übernimmt wie Shell `import-original` (SOLL-SH-09), nur im sicheren Zustand (sonst 409, ohne Sektor 3 404): `{"imported": n, "rejected": {Name: Grund}, "network": n bzw. Fehlertext, "restart_required": ..}`. | F42, SOLL-NVM-10 |
 

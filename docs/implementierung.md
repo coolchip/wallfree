@@ -254,33 +254,33 @@ Punkte, die die Spezifikation offen ließ. Alle vom Nutzer bestätigt, außer wo
 
 ### Einrichtungsassistent
 
-Festlegungen zu SOLL-SETUP-* (F42); Sperre auch für den Schlüssel und Assistent nur nach dem Wechsel von der Originalfirmware, nicht nach einem Wallfree-Update, bestätigt (Nutzer 2026-12-13), die übrigen **zu bestätigen**:
+Festlegungen zu SOLL-SETUP-* (F42), alle bestätigt (Nutzer 2026-12-13):
 
 | Punkt | Umsetzung | Grund |
 | --- | --- | --- |
 | Merker | Systemparameter `setup_done` (Kennung 3034), sofort wirksam | gehört zur Steuerung, nicht zum Browser: gilt für jeden Browser und ohne Weboberfläche |
 | Sperre | eigener Merker der Ladelogik (`rt.setup_block`, Eingang `pause_setup` der Stromvorgabe), nur von der Anwendung gesetzt; nicht in der Parametertabelle | die Pause-Anforderung 468 schreiben evcc, MQTT und Modbus; über sie ließe sich die Sperre aufheben |
 | Freigabe | `setup_done` 0 -> 1 hebt die Sperre nach dem Speichern auf, außerhalb der Sperre der Systemparameter | die Sperre der Ladelogik nie unter der Sperre der Systemparameter nehmen (Reihenfolge wie die anderen Threads) |
-| Update (bestätigt) | fehlt `setup_done` im Speicher und gibt es eigene Zugangsdaten, wird beim Start `setup_done` = 1 gespeichert | ein Update über die Weboberfläche setzt eigene Zugangsdaten voraus; ohne sie kommt die Steuerung von der Originalfirmware |
+| Update | fehlt `setup_done` im Speicher und gibt es eigene Zugangsdaten, wird beim Start `setup_done` = 1 gespeichert | ein Update über die Weboberfläche setzt eigene Zugangsdaten voraus; ohne sie kommt die Steuerung von der Originalfirmware |
 | Werksreset | löscht `setup_done` mit allen Einstellungen; der Assistent kommt wieder | danach gelten Werkseinstellungen (z. B. LD 3), wie nach dem Umrüsten |
 | Übernahme über HTTP | `GET`/`POST /system/original`, dieselben Funktionen wie Shell `import-original`; die Vorschau liest ohne Sperre der Ladelogik und ist auch während des Ladens möglich | der Assistent zeigt erst, was übernommen würde; übernommen wird nur im sicheren Zustand (Löschen von Sektor 7 möglich) |
-| Gezeigte Felder | Ausgänge, Eingänge, Schützüberwachung, Netzwerk; übernommen werden alle Felder nach SOLL-NVM-10 (auch Verriegelungszeiten, Status D, Überstrom) | Zahlenwerte ohne Auswahlliste sagen Anwendern wenig |
-| Gelesene Hinweise | nur im Browser (`localStorage`) | Komfort; die Bestätigung selbst ist „Einrichtung abschließen“ |
+| Gezeigte Felder | Ausgänge, Eingänge, Schützüberwachung, Netzwerk; übernommen werden alle Felder nach SOLL-NVM-10, der Text des Schritts nennt die nicht gezeigten (Verriegelungszeiten, Status D, Überstrom) | Zahlenwerte ohne Auswahlliste sagen Anwendern wenig; dass mehr übernommen wird, soll trotzdem sichtbar sein |
+| Gelesene Hinweise | Systemparameter `setup_read` (Kennung 3035), sofort wirksam; Werksreset löscht ihn, `setup_done` = 0 lässt ihn stehen | gilt für jeden Browser wie `setup_done`; hebt die Sperre nicht auf, das tut nur „Einrichtung abschließen“ |
 
 ### Modbus TCP
 
-Festlegungen zu SOLL-MB-* (F41); Unit-ID, Schreibrechte, Ausfallreaktion, Verbindungen und Register 100 bestätigt (Nutzer 2026-12-13), die übrigen **zu bestätigen**:
+Festlegungen zu SOLL-MB-* (F41), alle bestätigt (Nutzer 2026-12-13):
 
 | Punkt | Umsetzung | Grund |
 | --- | --- | --- |
-| Unit-ID (bestätigt) | jede wird beantwortet, die Antwort trägt die angefragte | das Original nutzt 255; evcc und Hausautomationen senden je nach Vorlage 1 oder 255, ein Gateway gibt es nicht |
-| Schreibrechte (bestätigt) | wie im Original Steuerwerte und Einstellungen; Konfiguration über `evse_param_set` mit denselben Grenzen wie HTTP und `storage_save_param`; Netzwerk über `netcfg_modbus_write` (Prüfung wie HTTP, eine fc-16-Anfrage als Ganzes, wirkt nach Neustart); nicht Neustart, Update, Werksreset, Drehschalter, DIP | Nutzer: wie Original, mit Warnung beim Einschalten; Werksreset gäbe die Anmeldedaten frei, Schalter würden die Grenzen der Installation aufheben (SOLL-MB-22, [ABW]) |
-| Ausfallreaktion (bestätigt) | keine; Freigabe und Sollstrom bleiben nach Verbindungsabbruch | wie Original; ein Zeitgeber würde Pausen der Energiemanager als Ausfall werten |
-| Verbindungen (bestätigt) | höchstens 2, die dritte wird sofort geschlossen; 120 s ohne Anfrage trennt | jede Verbindung kostet einen Netz-Kontext (672 B); evcc und eine Hausautomation reichen; ohne Trennen blieben verlorene Verbindungen belegt |
+| Unit-ID | jede wird beantwortet, die Antwort trägt die angefragte | das Original nutzt 255; evcc und Hausautomationen senden je nach Vorlage 1 oder 255, ein Gateway gibt es nicht |
+| Schreibrechte | wie im Original Steuerwerte und Einstellungen; Konfiguration über `evse_param_set` mit denselben Grenzen wie HTTP und `storage_save_param`; Netzwerk über `netcfg_modbus_write` (Prüfung wie HTTP, eine fc-16-Anfrage als Ganzes, wirkt nach Neustart); nicht Neustart, Update, Werksreset, Drehschalter, DIP | Nutzer: wie Original, mit Warnung beim Einschalten; Werksreset gäbe die Anmeldedaten frei, Schalter würden die Grenzen der Installation aufheben (SOLL-MB-22, [ABW]) |
+| Ausfallreaktion | keine; Freigabe und Sollstrom bleiben nach Verbindungsabbruch | wie Original; ein Zeitgeber würde Pausen der Energiemanager als Ausfall werten |
+| Verbindungen | höchstens 2, die dritte wird sofort geschlossen; 120 s ohne Anfrage trennt | jede Verbindung kostet einen Netz-Kontext (672 B); evcc und eine Hausautomation reichen; ohne Trennen blieben verlorene Verbindungen belegt |
 | Netz-Kontexte | `NET_MAX_CONN`/`NET_MAX_CONTEXTS` 12 -> 14, `ZVFS_OPEN_MAX` 18 -> 20 | Port und eine Verbindung zusätzlich, ohne den Spielraum für HTTP, WebSocket und MQTT zu verkleinern |
 | Sollstrom 528 und Freigabe 400 | kein eigener Slot, beide schreiben `external` (SOLL-MB-21); der Modbus-Stand wird bei jeder Anfrage mit dem Slot abgeglichen | ein eigener Slot würde HTTP und Modbus gegeneinander begrenzen statt „letzter Schreiber gewinnt“ |
 | Energie des Ladevorgangs (132, 3376) | Zählerstand beim Anstecken (CP verlässt A) als Bezug, 0 ohne Fahrzeug | die Ladelogik kennt keine Energie; das Original zählt ebenfalls ab dem Anstecken |
-| Register 100 (bestätigt) | C ohne erlaubten Strom als B, wie `iec61851_state` (F36) | evcc `wallbe` liest 100 als Ladezustand; sonst dieselbe An/Aus-Schleife wie bei WARP vor F36 |
+| Register 100 | C ohne erlaubten Strom als B, wie `iec61851_state` (F36) | evcc `wallbe` liest 100 als Ladezustand; sonst dieselbe An/Aus-Schleife wie bei WARP vor F36 |
 | Werte ohne Gegenstück | Register 110..141 ohne Zählerwert, Leistungsfaktoren, Blindleistung, OCPP-, RFID-, Summer-Felder: 0 | wie unbekannte Adressen im Original |
 
 ## Parameterspeicher

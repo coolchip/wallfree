@@ -1458,16 +1458,8 @@ function Settings({ sub, live, expert }) {
 
 // ------------------------------------------------------------ Einrichtungsassistent
 
-// Alle Schritte schreiben die Parameter der Steuerung. Bis setup_done laedt sie nicht
-// (SOLL-SETUP-02); im Browser steht nur, ob die Hinweise gelesen sind.
-const WIZ_KEY = 'wallfree.einrichtung';
-const wizGet = (k, d) => { try { return JSON.parse(localStorage.getItem(WIZ_KEY))[k] ?? d; } catch (e) { return d; } };
-const wizSet = (k, v) => {
-	let o = {};
-	try { o = JSON.parse(localStorage.getItem(WIZ_KEY)) || {}; } catch (e) { /* neu */ }
-	o[k] = v;
-	try { localStorage.setItem(WIZ_KEY, JSON.stringify(o)); } catch (e) { /* nur diese Sitzung */ }
-};
+// Alle Schritte schreiben die Parameter der Steuerung, auch "Gelesen und verstanden"
+// (setup_read). Bis setup_done laedt sie nicht (SOLL-SETUP-01/02).
 
 const WIZ_STEPS = ['Hinweise', 'Modbus', 'Bisherige Einstellungen', 'Schalter', 'Frontanzeige', 'Fertig'];
 
@@ -1570,11 +1562,19 @@ function FrontRing({ outputs }) {
 function Wizard({ setupDone, onDone }) {
 	const [step, setStep] = useState(0);
 	const [vals, setVals] = useState({});
-	const [read, setRead] = useState(wizGet('hinweise', false));
+	const [read, setRead] = useState(false);
 	const [modbus, setModbus] = useState(null); // null = noch nicht gelesen
 	useEffect(() => {
-		api('/system/config').then((c) => setModbus(!!c.saved.modbus_enable)).catch(() => {});
+		api('/system/config').then((c) => {
+			setModbus(!!c.saved.modbus_enable);
+			setRead(!!c.saved.setup_read);
+		}).catch(() => {});
 	}, []);
+	const setReadOn = async (on) => {
+		setRead(on);
+		try { await post('/system/config', { setup_read: on }); setMsg(null); }
+		catch (e) { setRead(!on); setMsg({ ok: false, text: e.message }); }
+	};
 	const setModbusOn = async (on) => {
 		if (on && !confirm(MODBUS_WARN)) return;
 		try {
@@ -1638,8 +1638,9 @@ function Wizard({ setupDone, onDone }) {
 				${first && html`<li>Bis zum Abschluss lädt die Ladestation nicht.</li>`}
 			</ul>
 			<label class="check"><input type="checkbox" checked=${read}
-				onChange=${(e) => { setRead(e.target.checked); wizSet('hinweise', e.target.checked); }} />
-				Gelesen und verstanden</label>`,
+				onChange=${(e) => setReadOn(e.target.checked)} />
+				Gelesen und verstanden</label>
+			<${Msg} m=${msg} />`,
 		// 2 Modbus
 		() => html`
 			<p>Wallfree emuliert die Schnittstellensprache von Tinkerforge WARP. Unter evcc ist das die
@@ -1662,8 +1663,8 @@ function Wizard({ setupDone, onDone }) {
 				Werksreset der Originalfirmware). Dieser Schritt entfällt.</div>` : html`
 			<p>Die Originalsteuerung hat ihre Einstellungen in einem eigenen Speicherbereich abgelegt, den
 				Wallfree nicht überschreibt. Wallfree kann daraus übernehmen, wie Frontanzeige, Eingänge,
-				Verriegelungszeiten, Schützüberwachung und Netzwerk bisher eingestellt waren. Abweichungen sind
-				hervorgehoben.</p>
+				Schützüberwachung und Netzwerk bisher eingestellt waren; Abweichungen sind hervorgehoben. Mit
+				übernommen werden auch Verriegelungszeiten, Verhalten bei Status D und Überstromabschaltung.</p>
 			<table class="wiz-front"><tr><th></th><th>bisher</th><th>jetzt</th></tr>
 				${ORIG_ROWS.map(([n, t]) => {
 					const diff = vals[n] !== undefined && vals[n] !== ov[n];

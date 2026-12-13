@@ -98,8 +98,8 @@ die Einrichtung offen ist, weist eine Leiste oben auf jeder Seite darauf hin.
    ([7.4](#74-modbus)).
 3. **Bisherige Einstellungen:** Die Seite zeigt, wie Frontanzeige, Eingänge,
    Schützüberwachung und Netzwerk unter der Originalfirmware eingestellt waren, und hebt
-   Abweichungen hervor. **Bisherige Einstellungen übernehmen** übernimmt sie (dazu auch die
-   Verriegelungszeiten); das geht nur ohne angestecktes Fahrzeug. Eine bisherige feste
+   Abweichungen hervor. **Bisherige Einstellungen übernehmen** übernimmt sie (dazu auch
+   Verriegelungszeiten, Verhalten bei Status D und Überstromabschaltung); das geht nur ohne angestecktes Fahrzeug. Eine bisherige feste
    IP-Adresse wirkt nach dem nächsten Neustart. Findet die Steuerung keine Einstellungen der
    Originalfirmware, entfällt der Schritt.
 4. **Schalter:** Bild von Drehschalter und DIP-Schaltern mit Hinweisen zu widersprüchlichen
