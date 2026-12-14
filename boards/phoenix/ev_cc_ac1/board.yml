@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
+# Zwei Ausfuehrungen der Steuerung: STM32F207VET6 (Regelfall) und STM32F437VIT6 (seltene
+# Ausfuehrung mit gleicher Pinbelegung). Ziel: ev_cc_ac1/stm32f207xx bzw. ev_cc_ac1/stm32f437xx.
 board:
   name: ev_cc_ac1
   full_name: Phoenix Contact EV-CC-AC1-M3-CBC-RCM-ETH (vorlaeufig)
   socs:
     - name: stm32f207xx
+    - name: stm32f437xx

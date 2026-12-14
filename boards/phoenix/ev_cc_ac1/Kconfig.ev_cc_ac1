@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Phoenix Contact EV-CC-AC1-M3-CBC-RCM-ETH, STM32F207VET6 (Nutzer, Chipaufdruck)
+# Phoenix Contact EV-CC-AC1-M3-CBC-RCM-ETH: STM32F207VET6 (Chipaufdruck) oder STM32F437VIT6
 config BOARD_EV_CC_AC1
-	select SOC_STM32F207XX
+	select SOC_STM32F207XX if BOARD_EV_CC_AC1_STM32F207XX
+	select SOC_STM32F437XX if BOARD_EV_CC_AC1_STM32F437XX

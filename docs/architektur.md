@@ -212,9 +212,14 @@ für den WebSocket-Handshake). Twister-/Testabhaengigkeiten sind in der venv ins
 
 ```sh
 cd ~/zephyrproject && . .venv/bin/activate && cd zephyr
-west build -p always -b ev_cc_ac1 /pfad/zu/wallfree/app -d /pfad/zu/wallfree/build/ev_cc_ac1
+west build -p always -b ev_cc_ac1/stm32f207xx /pfad/zu/wallfree/app -d /pfad/zu/wallfree/build/ev_cc_ac1
 west build -d /pfad/zu/wallfree/build/ev_cc_ac1 -t rom_report   # bzw. ram_report
 ```
+
+Das Board hat zwei Ziele: `ev_cc_ac1/stm32f207xx` (Regelfall) und `ev_cc_ac1/stm32f437xx`
+(seltene Ausführung mit STM32F437VIT6). Beide teilen `ev_cc_ac1_common.dtsi` und
+`app/boards/steuerung.conf` (Zephyr erlaubt bei mehreren SoCs keine `boards/ev_cc_ac1.conf`,
+daher bindet `app/CMakeLists.txt` sie für beide ein).
 
 ## 10. Offene Punkte
 

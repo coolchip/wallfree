@@ -1,0 +1,13 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/*
+ * Steuerung EV-CC-AC1-M3-CBC-RCM-ETH mit STM32F207VET6 (Regelfall).
+ * Auf der Steuerung einer wallbe Eco 2.0 in Betrieb (docs/implementierung.md).
+ */
+/dts-v1/;
+#include <st/f2/stm32f207Xe.dtsi>
+#include <st/f2/stm32f207v(c-e-f-g)tx-pinctrl.dtsi>
+#include "ev_cc_ac1_common.dtsi"
+
+&flash0 {
+	reg = <0x08000000 DT_SIZE_K(512)>;
+};

@@ -4,6 +4,11 @@
 cmake_minimum_required(VERSION 3.20.0)
 list(APPEND BOARD_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
 list(APPEND ZEPHYR_EXTRA_MODULES ${CMAKE_CURRENT_SOURCE_DIR}/..)
+# Gemeinsame Konfiguration beider Ausfuehrungen der Steuerung (ev_cc_ac1/stm32f207xx und
+# ev_cc_ac1/stm32f437xx); Zephyr erlaubt bei mehreren SoCs keine boards/ev_cc_ac1.conf
+if(BOARD MATCHES "^ev_cc_ac1/")
+  list(APPEND EXTRA_CONF_FILE ${CMAKE_CURRENT_SOURCE_DIR}/boards/steuerung.conf)
+endif()
 # SOLL-BOOT-35: Anhang mit Laenge und CRC32 an zephyr.bin; nur dieses Abbild flashen
 # (zephyr.hex/.elf haben ihn nicht, die Firmware verweigert dann das Laden). Vor
 # find_package, weil Zephyr die Liste dort schon auswertet; fuer native_sim gibt es keine

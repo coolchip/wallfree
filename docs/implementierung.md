@@ -62,6 +62,13 @@ Board `boards/phoenix/ev_cc_ac1`: STM32F207VE, 100 MHz (PLLN 200), RMII mit KSZ8
 25-MHz-Modus, Partitionen nach [Architektur](architektur.md#3-speicheraufteilung-und-parameterspeicher).
 TIM1 und ADC1 stehen nicht im Board-Devicetree, weil die Anwendung sie direkt steuert.
 
+Zweites Ziel `ev_cc_ac1/stm32f437xx` für die seltene Ausführung mit STM32F437VIT6 (2 MB Flash,
+192 KB SRAM): gleiche Pins, gleicher Takt (100 MHz), gleiche Aufteilung der ersten 512 KB; der
+Zephyr-Code nutzt dort die F4-Treiber (Ethernet-HAL v2, F4-Flash-Treiber), die Anwendung ist
+unverändert. Diese Steuerung kommt mit einem anderen Bootloader des Herstellers (Anwendung ab
+`0x08040000`); Wallfree braucht den F2-Bootloader in Sektor 0..2, aufgespielt per SWD. Nicht
+auf der Hardware geprüft.
+
 | Datei | Inhalt | Anforderungen |
 | --- | --- | --- |
 | [main.c](../app/src/main.c) | Startablauf: GPIO, Parameterspeicher (ungültig -> neu anlegen), Reset-Taster 5 s -> Bereich löschen, gespeicherte Werte laden, DIP/Drehschalter, Messung, Threads | SOLL-BOOT-01..10/20 |
@@ -176,6 +183,7 @@ Punkte, die die Spezifikation offen ließ. Alle vom Nutzer bestätigt, außer wo
 | Texte in JSON und MQTT | UTF-8 mit Umlauten (Hilfetexte, Fehlermeldungen, Rücksetzbedingungen, Home-Assistant-Namen); nicht auf ASCII umgestellt (Nutzer 2026-10-27) | so getestet und für Endkunden lesbar; Umschreiben (ae/oe/ue) hätte die gekürzte Home-Assistant-Vorlage nicht verhindert (gleiche Bytezahl), die Ursache war die stille Kürzung |
 | Abbild ungültig (SOLL-BOOT-35) | ERR-INTERNAL beim Start (Klasse P, kein Laden, löscht sich nur durch Neustart mit gültigem Abbild), Logmeldung, `image.ok = false`; CRC mit `nvm_crc32` (bitweise, etwa 150 ms beim Start, vor dem IWDG von Wallfree) bestätigt (Nutzer 2026-10-26) | SOLL-BOOT-35 |
 | Update-Übergabe | wie der Neustart geordnet (Ladeende, höchstens 15 s), dann BKP10..15 und Reset statt BKP19-Reset allein; IP/Maske der aktuellen Adresse, ohne Adresse 0 (Bootloader: 192.168.0.8); eine zweite Anforderung während Neustart/Update -> 409 bzw. Meldung, bestätigt (Nutzer 2026-10-26) | SOLL-BOOT-30/31 |
+| Ausführung STM32F437 (zu bestätigen) | Zweites Board-Ziel `ev_cc_ac1/stm32f437xx` statt eines eigenen Boards; das Regelziel heißt seither `ev_cc_ac1/stm32f207xx` (Zephyr verlangt bei zwei SoCs den Zusatz). `scripts/build-image.sh --f437` baut nach `build/ev_cc_ac1_f437` und legt `wallfree-f437-<version>[-<commit>].bin` ab; das Aufräumen behandelt beide Ausführungen getrennt. Das Abbild trägt keine Kennung der Ausführung, die Vorprüfung des Updates unterscheidet sie nicht | ein Code, eine Pinbeschreibung (`ev_cc_ac1_common.dtsi`); Abweichungen der Platine sind nicht bekannt |
 | Update in der Weboberfläche | Vorprüfung: höchstens 320 KB (Sektor 4..6), Start-SP wie die Bootloader-Prüfung, Reset-Vektor ungerade in `0x08010000..0x0806FFFF`, Kennung `WALLFREE-IMAGE:` mit Version. Wer antwortet, zeigt `GET /system/info` ohne eigene Auswertung des Bootloader-Textes: JSON = Wallfree (auch 401), sonst HTML = Bootloader. Fristen: bis 60 s auf den Bootloader, Upload 30 s (wie der Bootloader), bis 180 s auf Wallfree; die Antwort des Bootloaders auf den Upload wird nicht ausgewertet (er startet 1 s danach neu). Erfolg = `update_result.ok`, `image.ok` und `image.crc` gleich dem Anhang der Datei; eine Datei mit Wallfree-Kennung ohne gültigen Anhang wird abgelehnt. Ab der Übergabe bis Wallfree zurück stellt die Seite keine Anfragen außer denen des Ablaufs (auch kein WebSocket). Fremdes Abbild: nach dem Upload Ende ohne Ergebnis; bestätigt (Nutzer 2026-10-26) | SOLL-BOOT-32/35 |
 | Log vor Neustart | Meldung, dann 200 ms für den Log-Thread, dann Reset (bei Fristablauf Schütz sofort per Register aus); kein `LOG_PANIC` in Thread-Neustartpfaden; Meldungen der Überwachung können verloren gehen (Grund steht in BKP19) | `LOG_PANIC` kann mit einem Shell-Log-Backend die Systemworkqueue blockieren (Fallstricke) |
 | Quittieren | `errors clear` / `POST /evse/errors/ack` quittiert nur ERR-CONTACTOR (F14); die Ausgabe nennt für alle anderen die Rücksetzbedingung | SOLL-ERR-03 |
