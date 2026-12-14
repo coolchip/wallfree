@@ -329,6 +329,7 @@ static void protect(struct evse *e, const struct evse_inputs *in, evse_ms_t now)
 
 	/* SOLL-PROT-41 (F16): nur Warnung */
 	if (in->supply_mv < 9000) {
+		e->supply_ok = false; /* F43: sofort, ohne Entprellung */
 		e->supply_good_since = EVSE_MS_NONE;
 		if (e->supply_low_since == EVSE_MS_NONE) {
 			e->supply_low_since = now;
@@ -337,6 +338,7 @@ static void protect(struct evse *e, const struct evse_inputs *in, evse_ms_t now)
 			e->warnings |= EVSE_WARN_SUPPLY;
 		}
 	} else if (in->supply_mv > 10000) {
+		e->supply_ok = true;
 		e->supply_low_since = EVSE_MS_NONE;
 		if (e->supply_good_since == EVSE_MS_NONE) {
 			e->supply_good_since = now;
@@ -674,7 +676,11 @@ static void st_idle(struct evse *e, enum evse_cp_state raw, evse_ms_t now)
 	if (cp_is_bcd(raw)) {
 		e->unlock_attempts = 0; /* neues Fahrzeug */
 	}
-	/* SOLL-SM-12/13; mit D9 nur bei Verriegelungswunsch (sonst S1<->S2-Pendeln) */
+	/* SOLL-SM-12/13; mit D9 nur bei Verriegelungswunsch (sonst S1<->S2-Pendeln).
+	 * F43: ohne gute Versorgung kein neuer Vorgang */
+	if (!e->supply_ok) {
+		return;
+	}
 	if (dip(e, 9) ? e->rt.lock_request : cp_is_bcd(raw)) {
 		goto_state(e, EVSE_S2_LOCKING, now);
 	}
@@ -763,7 +769,7 @@ static void st_wait(struct evse *e, enum evse_cp_state raw, evse_ms_t now)
 		return;
 	}
 	/* SOLL-SM-30 */
-	if (e->release && !e->cur.blocked && !e->avail_missing && cp_is_bcd(raw) &&
+	if (e->release && !e->cur.blocked && !e->avail_missing && e->supply_ok && cp_is_bcd(raw) &&
 	    e->rcm.test != EVSE_RCM_TEST_ABORTING) {
 		goto_state(e, e->selftest_passed ? EVSE_S5_PWM_ON : EVSE_S4_SELFTEST, now);
 	}
@@ -913,7 +919,7 @@ static void st_unlocking(struct evse *e, enum evse_cp_state raw, enum evse_lock_
 	}
 	/* SOLL-SM-81 */
 	if (dip(e, 9) && e->rt.lock_request && !e->rt.unlock_request && raw != EVSE_CP_E &&
-	    e->unlock_attempts == 0) {
+	    e->unlock_attempts == 0 && e->supply_ok) { /* F43 */
 		goto_state(e, EVSE_S2_LOCKING, now);
 		return;
 	}

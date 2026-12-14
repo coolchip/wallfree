@@ -217,6 +217,7 @@ struct evse {
 	uint32_t warnings;
 	evse_ms_t supply_low_since;
 	evse_ms_t supply_good_since;
+	bool supply_ok;              /**< Versorgung gut: kein neuer Vorgang ohne (F43) */
 	evse_ms_t rcm_retest_last;
 	bool init_selftest_started;
 	bool init_unlock_started;

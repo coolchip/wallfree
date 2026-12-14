@@ -222,6 +222,38 @@ ZTEST(evse_charger2, test_supply_warning_only)
 	zassert_false(s.e.warnings & EVSE_WARN_SUPPLY);
 }
 
+ZTEST(evse_charger2, test_supply_low_no_new_session)
+{
+	/* F43: ohne gute Versorgung weder Verriegeln noch Ladestart */
+	sim_boot(&s);
+	s.supply_mv = 8900;
+	s.car = EVSE_CP_B;
+	sim_run(&s, 3000);
+	zassert_equal(s.e.state, EVSE_S1_IDLE, "kein Verriegeln");
+	zassert_false(s.e.out.contactor, "kein Schuetz");
+	s.supply_mv = 9500; /* Hysterese: noch nicht gut */
+	sim_run(&s, 1000);
+	zassert_equal(s.e.state, EVSE_S1_IDLE);
+	s.supply_mv = 12000;
+	zassert_true(sim_until_state(&s, EVSE_S2_LOCKING, 500) >= 0, "danach normal");
+}
+
+ZTEST(evse_charger2, test_supply_low_no_start_from_wait)
+{
+	/* F43: in S3 kein Start, solange die Versorgung nicht gut ist */
+	sim_boot(&s);
+	s.e.rt.pause_request = true;
+	s.car = EVSE_CP_B;
+	zassert_true(sim_until_state(&s, EVSE_S3_WAIT, 5000) >= 0);
+	s.supply_mv = 8000;
+	sim_run(&s, 200);
+	s.e.rt.pause_request = false;
+	sim_run(&s, 2000);
+	zassert_equal(s.e.state, EVSE_S3_WAIT, "kein Start");
+	s.supply_mv = 12000;
+	zassert_true(sim_until_state(&s, EVSE_S5_PWM_ON, 3000) >= 0);
+}
+
 ZTEST(evse_charger2, test_cable_reject)
 {
 	/* D1+D2 (D3 aus): 20-A-Kabel abweisen */
