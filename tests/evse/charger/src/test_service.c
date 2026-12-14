@@ -159,6 +159,7 @@ ZTEST(evse_service, test_errors_json)
 
 	zassert_str_equal(api_err_name(2), "CP-INVALID");
 	zassert_str_equal(api_err_name(19), "RCM-TRIP");
-	zassert_is_null(api_err_name(20));
+	zassert_str_equal(api_err_name(20), "SUPPLY");
+	zassert_is_null(api_err_name(21));
 	zassert_not_null(api_err_reset(9));
 }

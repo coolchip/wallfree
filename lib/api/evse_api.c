@@ -337,7 +337,7 @@ int api_set_params(struct evse *e, const char *body, size_t len, evse_ms_t now,
 static const char *const err_names[] = {
 	"CABLE-REJECT", "PP-INVALID", "CP-INVALID", "LOCK", "UNLOCK", "LD-LOST", "OVERCURRENT",
 	"METER-COMM", "STATE-D", "CONTACTOR", "DIODE", "INPUT", "RCM-SELFTEST", "RCM-SENSOR",
-	"RCM-DC6", "RCM-AC30", "SWITCH", "CONFIG", "INTERNAL", "RCM-TRIP",
+	"RCM-DC6", "RCM-AC30", "SWITCH", "CONFIG", "INTERNAL", "RCM-TRIP", "SUPPLY",
 };
 
 static const char *const err_reset[] = {
@@ -346,6 +346,7 @@ static const char *const err_reset[] = {
 	"Quittierung (F14)", "CP A", "Eingang inaktiv", "Selbsttest bestanden",
 	"Selbsttest bestanden", "Selbsttest bestanden", "Selbsttest bestanden", "Neustart",
 	"Parameterkorrektur bzw. Neustart", "Neustart", "Selbsttest bestanden",
+	"Versorgung 2,5 s gut",
 };
 
 #define N_ERR (sizeof(err_names) / sizeof(err_names[0]))

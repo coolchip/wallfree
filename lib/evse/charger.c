@@ -300,12 +300,42 @@ static void measure(struct evse *e, const struct evse_inputs *in, evse_ms_t now)
 
 static void protect(struct evse *e, const struct evse_inputs *in, evse_ms_t now)
 {
+	/* SOLL-PROT-41 (F16, F43, F44): Unterspannung. supply_ok sofort (F43); nach 100 ms
+	 * ERR-SUPPLY (Klasse P: Schuetz aus, Fehlerzustand) und neuer RCM-Selbsttest vor dem
+	 * naechsten Laden; geloescht nach 2500 ms ununterbrochen gut */
+	if (in->supply_mv < 9000) {
+		e->supply_ok = false;
+		e->supply_good_since = EVSE_MS_NONE;
+		if (e->supply_low_since == EVSE_MS_NONE) {
+			e->supply_low_since = now;
+		}
+		if (evse_elapsed_gt(now, e->supply_low_since, 100)) {
+			e->warnings |= EVSE_WARN_SUPPLY;
+			e->errors |= EVSE_ERR_SUPPLY;
+			e->selftest_passed = false;
+		}
+	} else if (in->supply_mv > 10000) {
+		e->supply_ok = true;
+		e->supply_low_since = EVSE_MS_NONE;
+		if (e->supply_good_since == EVSE_MS_NONE) {
+			e->supply_good_since = now;
+		}
+		if (evse_elapsed_ge(now, e->supply_good_since, 2500)) {
+			e->warnings &= ~EVSE_WARN_SUPPLY;
+			e->errors &= ~EVSE_ERR_SUPPLY;
+		}
+	}
+
 	/* SOLL-PROT-04: Fehlerstrom in jedem Zustand */
 	e->rcm_lv = in->rcm;
 	if (e->rcm.test == EVSE_RCM_TEST_RUNNING || e->rcm.test == EVSE_RCM_TEST_ABORTING) {
 		evse_rcm_selftest_update(&e->rcm, &in->rcm, now);
 	}
-	if (e->rcm.test != EVSE_RCM_TEST_RUNNING && evse_rcm_monitor(&e->rcm, &in->rcm)) {
+	/* F44: ohne Versorgung meldet das RCM-Modul Unsinn; ausgesetzt nur bei Schuetz aus */
+	bool rcm_paused = !e->supply_ok && !e->contactor;
+
+	if (e->rcm.test != EVSE_RCM_TEST_RUNNING && !rcm_paused &&
+	    evse_rcm_monitor(&e->rcm, &in->rcm)) {
 		contactor_off(e, now);
 	}
 	/* SOLL-PROT-14: Schutzpfad hat abgeschaltet, ohne dass hier ein Fehlerstrom ankam */
@@ -326,27 +356,6 @@ static void protect(struct evse *e, const struct evse_inputs *in, evse_ms_t now)
 		.phase_v = {in->phase_v[0], in->phase_v[1], in->phase_v[2]},
 	};
 	evse_ctm_update(&e->ctm, (enum evse_ctm_mode)e->cfg.contactor_monitor, &ci, now);
-
-	/* SOLL-PROT-41 (F16): nur Warnung */
-	if (in->supply_mv < 9000) {
-		e->supply_ok = false; /* F43: sofort, ohne Entprellung */
-		e->supply_good_since = EVSE_MS_NONE;
-		if (e->supply_low_since == EVSE_MS_NONE) {
-			e->supply_low_since = now;
-		}
-		if (evse_elapsed_gt(now, e->supply_low_since, 100)) {
-			e->warnings |= EVSE_WARN_SUPPLY;
-		}
-	} else if (in->supply_mv > 10000) {
-		e->supply_ok = true;
-		e->supply_low_since = EVSE_MS_NONE;
-		if (e->supply_good_since == EVSE_MS_NONE) {
-			e->supply_good_since = now;
-		}
-		if (evse_elapsed_ge(now, e->supply_good_since, 2500)) {
-			e->warnings &= ~EVSE_WARN_SUPPLY;
-		}
-	}
 
 	/* SOLL-PROT-30/31: Ueberstrom nur mit Messquelle */
 	if (e->cfg.overcurrent_enable && e->cfg.meter_available && e->contactor) {
@@ -516,7 +525,7 @@ static void update_release_and_current(struct evse *e)
 static void rcm_retest(struct evse *e, enum evse_cp_state raw, evse_ms_t now)
 {
 	/* SOLL-PROT-11 (3), F13 */
-	if (!(e->errors & EVSE_ERR_RCM_ANY) || raw != EVSE_CP_A || e->contactor ||
+	if (!(e->errors & EVSE_ERR_RCM_ANY) || raw != EVSE_CP_A || e->contactor || !e->supply_ok ||
 	    e->rcm.test == EVSE_RCM_TEST_RUNNING || e->rcm.test == EVSE_RCM_TEST_ABORTING) {
 		return;
 	}

@@ -205,21 +205,48 @@ ZTEST(evse_charger2, test_meter_mode_without_meter)
 	zassert_true(s.e.errors & EVSE_ERR_CONFIG);
 }
 
-ZTEST(evse_charger2, test_supply_warning_only)
+ZTEST(evse_charger2, test_supply_low_aborts_charging)
 {
-	/* F16 */
+	/* F44: Unterspannung > 100 ms beendet das Laden sofort (Klasse P) */
 	sim_boot(&s);
 	charge();
+	zassert_true(s.e.out.contactor);
 	s.supply_mv = 8000;
-	sim_run(&s, 200);
+	sim_run(&s, 50);
+	zassert_true(s.e.out.contactor, "erst nach 100 ms");
+	sim_run(&s, 100);
+	zassert_true(s.e.errors & EVSE_ERR_SUPPLY);
 	zassert_true(s.e.warnings & EVSE_WARN_SUPPLY);
-	zassert_true(s.e.out.contactor, "keine Abschaltung");
+	zassert_false(s.e.out.contactor, "Schuetz aus");
+	sim_run(&s, 100);
+	zassert_equal(s.e.state, EVSE_S9_ERROR);
 	s.supply_mv = 9500;
 	sim_run(&s, 3000);
-	zassert_true(s.e.warnings & EVSE_WARN_SUPPLY, "Hysterese");
+	zassert_true(s.e.errors & EVSE_ERR_SUPPLY, "Hysterese");
 	s.supply_mv = 12000;
-	sim_run(&s, 2600);
+	sim_run(&s, 2400);
+	zassert_true(s.e.errors & EVSE_ERR_SUPPLY, "erst nach 2500 ms gut");
+	sim_run(&s, 200);
+	zassert_false(s.e.errors & EVSE_ERR_SUPPLY);
 	zassert_false(s.e.warnings & EVSE_WARN_SUPPLY);
+	/* neuer RCM-Selbsttest vor dem naechsten Laden */
+	zassert_true(sim_until_state(&s, EVSE_S4_SELFTEST, 5000) >= 0);
+	zassert_true(sim_until_state(&s, EVSE_S6_CHARGING, 10000) >= 0);
+}
+
+ZTEST(evse_charger2, test_supply_low_rcm_paused)
+{
+	/* F44: bei Unterspannung und Schuetz aus keine RCM-Auswertung */
+	sim_boot(&s);
+	s.supply_mv = 8000;
+	sim_run(&s, 200);
+	s.rcm_fault_current = true; /* Modul ohne Versorgung meldet Unsinn */
+	sim_run(&s, 1000);
+	zassert_false(s.e.errors & EVSE_ERR_RCM_ANY, "Fehler 0x%x", s.e.errors);
+	s.rcm_fault_current = false;
+	s.supply_mv = 12000;
+	sim_run(&s, 3000);
+	zassert_equal(s.e.errors, 0, "Fehler 0x%x", s.e.errors);
 }
 
 ZTEST(evse_charger2, test_supply_low_no_new_session)
@@ -229,13 +256,14 @@ ZTEST(evse_charger2, test_supply_low_no_new_session)
 	s.supply_mv = 8900;
 	s.car = EVSE_CP_B;
 	sim_run(&s, 3000);
-	zassert_equal(s.e.state, EVSE_S1_IDLE, "kein Verriegeln");
+	zassert_equal(s.e.state, EVSE_S9_ERROR, "Zustand %d", s.e.state);
+	zassert_false(s.actuator_locked, "kein Verriegeln");
 	zassert_false(s.e.out.contactor, "kein Schuetz");
 	s.supply_mv = 9500; /* Hysterese: noch nicht gut */
 	sim_run(&s, 1000);
-	zassert_equal(s.e.state, EVSE_S1_IDLE);
+	zassert_false(s.actuator_locked);
 	s.supply_mv = 12000;
-	zassert_true(sim_until_state(&s, EVSE_S2_LOCKING, 500) >= 0, "danach normal");
+	zassert_true(sim_until_state(&s, EVSE_S2_LOCKING, 3500) >= 0, "danach normal");
 }
 
 ZTEST(evse_charger2, test_supply_low_no_start_from_wait)
@@ -245,8 +273,8 @@ ZTEST(evse_charger2, test_supply_low_no_start_from_wait)
 	s.e.rt.pause_request = true;
 	s.car = EVSE_CP_B;
 	zassert_true(sim_until_state(&s, EVSE_S3_WAIT, 5000) >= 0);
-	s.supply_mv = 8000;
-	sim_run(&s, 200);
+	s.supply_mv = 9500; /* nicht gut, aber noch kein ERR-SUPPLY (F43 allein) */
+	s.e.supply_ok = false;
 	s.e.rt.pause_request = false;
 	sim_run(&s, 2000);
 	zassert_equal(s.e.state, EVSE_S3_WAIT, "kein Start");

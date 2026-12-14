@@ -37,10 +37,11 @@ typedef uint32_t evse_err_t;
 #define EVSE_ERR_CONFIG        (1u << 17) /* neu, K */
 #define EVSE_ERR_INTERNAL      (1u << 18) /* neu E3/E5, P */
 #define EVSE_ERR_RCM_TRIP      (1u << 19) /* neu F35, P (SOLL-PROT-14) */
+#define EVSE_ERR_SUPPLY        (1u << 20) /* neu F44, P (SOLL-PROT-41) */
 
 #define EVSE_ERR_RCM_ANY (EVSE_ERR_RCM_SELFTEST | EVSE_ERR_RCM_SENSOR | EVSE_ERR_RCM_DC6 | \
 			  EVSE_ERR_RCM_AC30 | EVSE_ERR_RCM_TRIP)
-#define EVSE_ERR_CLASS_P (EVSE_ERR_CONTACTOR | EVSE_ERR_RCM_ANY | EVSE_ERR_INTERNAL)
+#define EVSE_ERR_CLASS_P (EVSE_ERR_CONTACTOR | EVSE_ERR_RCM_ANY | EVSE_ERR_INTERNAL | EVSE_ERR_SUPPLY)
 #define EVSE_ERR_CLASS_K (EVSE_ERR_SWITCH | EVSE_ERR_CONFIG)
 #define EVSE_ERR_CLASS_VI (EVSE_ERR_PP_INVALID | EVSE_ERR_CP_INVALID | EVSE_ERR_OVERCURRENT | \
 			   EVSE_ERR_STATE_D | EVSE_ERR_DIODE | EVSE_ERR_INPUT)
@@ -52,10 +53,10 @@ typedef uint32_t evse_err_t;
 
 /** Fehler, die den CP-Status nur bei Rohzustand != A auf E zwingen (SOLL-CP-08). */
 #define EVSE_ERR_E_NOT_A (EVSE_ERR_LD_LOST | EVSE_ERR_OVERCURRENT | EVSE_ERR_STATE_D | \
-			  EVSE_ERR_RCM_ANY | EVSE_ERR_LOCK)
+			  EVSE_ERR_RCM_ANY | EVSE_ERR_LOCK | EVSE_ERR_SUPPLY)
 
 /** Warnungen (keine Wirkung auf den Ablauf). */
-#define EVSE_WARN_SUPPLY (1u << 0) /* F16 */
+#define EVSE_WARN_SUPPLY (1u << 0) /* F16, zusammen mit EVSE_ERR_SUPPLY */
 
 #ifdef __cplusplus
 }

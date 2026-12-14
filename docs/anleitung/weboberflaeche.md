@@ -790,6 +790,7 @@ E/F Fehler bzw. nicht verfügbar).
 | `RCM-DC6` | RCM 6 mA DC | Gleichfehlerstrom erkannt | bestandener Selbsttest |
 | `RCM-AC30` | RCM 30 mA AC | Wechselfehlerstrom erkannt | bestandener Selbsttest |
 | `RCM-TRIP` | Schutzpfad ausgelöst | Die Schutzabschaltung hat das Schütz abgeschaltet, ohne dass ein Fehlerstrom erkannt wurde (z. B. eine Störung auf den Leitungen des Sensors) | bestandener Selbsttest (Abstecken) |
+| `SUPPLY` | Versorgung | Versorgungsspannung der Steuerung zu niedrig (z. B. Stromausfall); Laden beendet | Versorgung 2,5 s wieder in Ordnung |
 | `SWITCH` | Drehschalter | Drehschalter auf A..F | Korrektur und Neustart |
 | `CONFIG` | Konfiguration | Einstellungen widersprechen sich (z. B. D6 ohne Eingang mit Code 3 oder 22) | Korrektur |
 | `INTERNAL` | Intern | interne Prüfung angesprochen | Neustart |

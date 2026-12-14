@@ -503,7 +503,7 @@ am 2026-10-19 gelesen), Zeitpunkte ab Teststart:
 | Kennung | Anforderung | Quelle |
 | --- | --- | --- |
 | SOLL-PROT-40 | Versorgungswert (ADC IN10/PC0, Original-Skalierung, Bedeutung [HYP] 12-V-Schiene): > 10,0 = gut, < 9,0 = zu niedrig, dazwischen Hysterese. | Ist §3, takt-adc-gpio |
-| SOLL-PROT-41 | Versorgung zu niedrig für > 100 ms -> **Warnung** WARN-SUPPLY (keine Abschaltung, kein Fehlerzustand, wie Original). Die RCM-Überwachung bleibt **immer** aktiv (E1). Rücksetzung nach 2500 ms ununterbrochen "gut"; **kein** Sprung in den Grundzustand. Solange die Versorgung nicht gut ist (unter 9,0 V sofort, wieder gut erst über 10,0 V; zu Beginn nicht gut bis zur ersten Messung über 10,0 V), beginnt **kein neuer Vorgang**: kein Übergang S1 -> S2 (SOLL-SM-12/13), kein Wiederverriegeln mit D9 (SOLL-SM-81), kein Start aus S3 (SOLL-SM-30); laufende Vorgänge und Entriegeln laufen weiter (F43). **[ABW]** Original setzt die RCM-Überwachung bei Unterspannung aus (außer in Z7) und kehrt nach 2500 ms nach Z0 zurück. | Ist §3, F16 |
+| SOLL-PROT-41 | **Unterspannung.** Versorgung unter 9,0 V für > 100 ms -> **ERR-SUPPLY** (Klasse P: Schütz sofort aus, PWM aus, Fehlerzustand; ein laufender Ladevorgang endet) und Warnung WARN-SUPPLY; vor dem nächsten Laden ein neuer RCM-Selbsttest. Rücksetzung nach 2500 ms ununterbrochen über 10,0 V. Unabhängig davon gilt die Versorgung **sofort** als nicht gut unter 9,0 V und erst über 10,0 V wieder als gut (zu Beginn nicht gut bis zur ersten Messung über 10,0 V); solange beginnt **kein neuer Vorgang**: kein Übergang S1 -> S2 (SOLL-SM-12/13), kein Wiederverriegeln mit D9 (SOLL-SM-81), kein Start aus S3 (SOLL-SM-30) (F43). Die RCM-Auswertung ist ausgesetzt, solange die Versorgung nicht gut **und** das Schütz aus ist; bei eingeschaltetem Schütz bleibt sie aktiv; der Schutzpfad der Hardware (SOLL-PROT-05) bleibt immer aktiv (F44). Entriegeln bleibt erlaubt. **[ABW]** Original: nur mit OCPP nach 500 ms CP-Zustand E erzwungen, sonst keine Abschaltung; RCM-Überwachung bei Unterspannung ausgesetzt (außer in Z7), danach nach 2500 ms Neubeginn in Z0. | Ist §3, F16, F43, F44 |
 | SOLL-PROT-42 | Der Schutzpfad selbst (EXTI-Konfiguration, Pegel PE2) wird zyklisch auf Plausibilität geprüft (z. B. Ausgangsregister PE2 entspricht Sollzustand); Abweichung -> ERR-INTERNAL. | E3, [ANN] |
 
 Prüfung Abschnitt 7: PC – Schütz-Schnittstelle (Ein-Sperre), Selbsttest-Zeitfolge mit
@@ -796,7 +796,8 @@ HB Tab. 9-2 (S. 72/74) zur Wiedererkennung, 0-basiert.
 | ERR-RCM-TRIP | Schutzpfad hat abgeschaltet, ohne dass ein Fehlerstrom erkannt wurde (SOLL-PROT-14) | neu (F35) | **P** | E | Selbsttest bestanden |
 | ERR-SWITCH | Drehschalter A..F | neu (E11) | K | E | Neustart |
 | ERR-CONFIG | Konfiguration widersprüchlich (z. B. D6 ohne LD-Eingang) | neu | K | E | Korrektur und Neustart bzw. Parameterkorrektur |
-| WARN-SUPPLY | Versorgung zu niedrig (nur Warnung) | neu (F16) | Warnung, keine Abschaltung | keine | 2500 ms gut |
+| ERR-SUPPLY | Versorgung unter 9,0 V für > 100 ms (SOLL-PROT-41) | neu (F44) | **P** | E | 2500 ms über 10,0 V |
+| WARN-SUPPLY | Versorgung zu niedrig, zusammen mit ERR-SUPPLY | neu (F16) | Warnung | keine | 2500 ms gut |
 | ERR-INTERNAL | Plausibilität, Watchdog-Vorwarnung, unzulässiger Aktorbefehl | neu (E3, E5) | **P** | E | Neustart |
 
 | Kennung | Anforderung | Quelle |
@@ -1206,7 +1207,7 @@ Projekt): [Architektur](architektur.md#2-entscheidungen).
 | F13 | RCM-Wiederholtest in A | alle 30 s | Rücksetzen möglich, ohne den Sensor dauernd zu testen | SOLL-PROT-11 |
 | F14 | Schützfehler rücksetzen | nur Neustart oder Quittierung | ein klebendes Schütz ist gefährlich; das Original löscht den Fehler, sobald die Erkennung entfällt | SOLL-PROT-23 |
 | F15 | D5/PE1 | wie Original (ohne sichtbare Wirkung), nach H1 neu entscheiden | Ziel von PE1 unbekannt; das Relais C3/C4 ist es nicht (Testgerät 2026-10-27) | SOLL-PROT-24 |
-| F16 | Unterspannung | nur Warnung, RCM bleibt aktiv, kein Sprung in den Grundzustand | Schutz hat Vorrang; das Original setzt die RCM-Überwachung bei Unterspannung aus | SOLL-PROT-41 |
+| F16 | Unterspannung | Fehler ERR-SUPPLY (seit F44), kein Sprung in den Grundzustand | Schutz hat Vorrang; das Original schaltet ohne OCPP nicht ab | SOLL-PROT-41 |
 | F17 | D6 ohne LD-Eingang | Konfigurationsfehler | sichtbarer Fehler statt still fehlschlagender Verriegelung | SOLL-LOCK-03 |
 | F18 | Eingangscode 18 | wie Code 1 | Portal nicht im Umfang | 9.1 |
 | F19 | Startwert Freigabe 400 | entfallen mit F37 | – | SOLL-EN-03 |
@@ -1234,6 +1235,7 @@ Projekt): [Architektur](architektur.md#2-entscheidungen).
 | F40 | Werkseinstellung Ausgang CR (2026-12-12) | Code 40 (beim Start blinkend, danach „A oder B ohne Fehler“) statt 17 („Ladesignal an“) | In der wallbe Eco 2.0 treibt CR den grünen Leuchtring der Front (VR blau, ER rot). Mit 17 blieb der Ring im Leerlauf dunkel, ein Anwender meldete, die LED leuchte anders als vorher. Mit 40 gilt wie bei der wallbe-Werkseinstellung: grün bereit, blau lädt, rot Störung. Auf anderen Geräten ist CR frei belegbar | SOLL-FN-10, 10.1 |
 | F42 | Einrichtungsassistent (2026-12-13; Sperre bis zur Bestätigung 2026-10-27) | Assistent in der Weboberfläche, Merker `setup_done` in der Steuerung; bis zum Abschluss kein Laden; Übernahme der Originaleinstellungen über HTTP mit Vorschau; Steuerungen mit eigenen Zugangsdaten aus älteren Versionen gelten als eingerichtet | Nach dem Umrüsten soll niemand mit unpassender Frontanzeige, falscher LD-Einstellung oder ohne die bisherige Modbus-Anbindung laden. Die Sperre liegt in der Steuerung, nicht im Browser, damit sie auch ohne Weboberfläche gilt; ein eigener Merker statt der Pause-Anforderung, weil evcc, MQTT und Modbus diese schreiben. Wer schon mit Wallfree lädt, soll durch ein Update nicht angehalten werden | 12.9, SOLL-CUR-11 |
 | F43 | Kein neuer Vorgang bei Unterspannung (Nutzer 2026-12-14) | Ohne gute Versorgung (Hysterese 9,0/10,0 V, sofort) weder Verriegeln noch Ladestart; Laufendes und Entriegeln bleiben | Auf einer Steuerung mit Goldcaps läuft die MCU nach einem Stromausfall minutenlang weiter; die zusammenbrechende CP-Spannung sah wie ein Fahrzeug aus, Wallfree verriegelte (Prüfprotokoll Abschnitt 3). Ein laufender Ladevorgang endet beim Stromausfall ohnehin, weil das Schütz abfällt | SOLL-PROT-41 |
+| F44 | Abbruch bei Unterspannung, RCM ausgesetzt (Nutzer 2026-12-14) | Unter 9,0 V für > 100 ms Fehler ERR-SUPPLY (Klasse P), laufendes Laden endet sofort; RCM-Auswertung ausgesetzt, solange die Versorgung nicht gut und das Schütz aus ist; danach neuer RCM-Selbsttest | Ohne Versorgung ist der CP-Pegel und die Meldung des RCM-Moduls nicht verlässlich (am Gerät mit Goldcaps: DIODE und RCM-Fehler beim Abschalten); das Schütz soll aktiv abschalten, auch wenn die MCU weiterläuft. RCM bleibt bei eingeschaltetem Schütz aktiv, damit ein echter Fehlerstrom in den ersten 100 ms nicht übersehen wird | SOLL-PROT-41 |
 
 ### 15.2 Annahmen und offene Punkte
 
