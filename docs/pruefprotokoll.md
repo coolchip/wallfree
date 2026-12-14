@@ -239,3 +239,16 @@ Befunde, Umgang wird später geplant (Nutzer 2026-11-08):
    (2026-11-11, [wallbe2 hardware.md](../../wallbe2/docs/hardware.md)); Wallfree nutzt ihn nur
    über die RTC (Uhrzeit über Neustarts, SOLL-TIME-04); die laufende Uhr zählt mit dem Quarz und
    wird stündlich per NTP abgeglichen (SOLL-TIME-03).
+
+## 3. Ausführung mit STM32F437 (drittes Gerät)
+
+Einzelne Steuerung ohne Ladestation (kein Schütz, kein Fahrzeug), ab Werk mit STM32F437VIT6 und
+einem Bootloader, der die Anwendung ab `0x08040000` erwartet.
+
+1. **Aufspielen (2026-12-14)** per SWD (STM32CubeProgrammer, ST-LINK V3): Sektor 0..2 und 4..7
+   gelöscht, F2-Bootloader eines anderen Geräts nach `0x08000000`, Wallfree `0.3-dev-f75ef5a`
+   (Ziel `ev_cc_ac1/stm32f437xx`) nach `0x08010000`, beide verifiziert. Zurückgelesen: Sektor 3
+   (Originalparameter) und 8..11 unverändert, Sektor 7 leer.
+2. **Start nach Aus/Ein:** Der F2-Bootloader startet Wallfree; MAC aus dem OTP, Adresse per DHCP,
+   Ping 3/3 (0,8 ms), HTTP antwortet von Wallfree (401 mit Digest-Aufforderung). Angemeldet,
+   Ladefunktionen, Ein-/Ausgänge und Update über die Weboberfläche: nicht geprüft.

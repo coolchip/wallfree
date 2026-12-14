@@ -66,8 +66,10 @@ Zweites Ziel `ev_cc_ac1/stm32f437xx` für die seltene Ausführung mit STM32F437V
 192 KB SRAM): gleiche Pins, gleicher Takt (100 MHz), gleiche Aufteilung der ersten 512 KB; der
 Zephyr-Code nutzt dort die F4-Treiber (Ethernet-HAL v2, F4-Flash-Treiber), die Anwendung ist
 unverändert. Diese Steuerung kommt mit einem anderen Bootloader des Herstellers (Anwendung ab
-`0x08040000`); Wallfree braucht den F2-Bootloader in Sektor 0..2, aufgespielt per SWD. Nicht
-auf der Hardware geprüft.
+`0x08040000`); Wallfree braucht den F2-Bootloader in Sektor 0..2, aufgespielt per SWD. Auf einer
+solchen Steuerung startet Wallfree mit dem F2-Bootloader und ist im Netz erreichbar
+([Prüfprotokoll](pruefprotokoll.md#3-ausführung-mit-stm32f437-drittes-gerät)); Ladefunktionen
+dort nicht geprüft.
 
 | Datei | Inhalt | Anforderungen |
 | --- | --- | --- |
@@ -432,6 +434,7 @@ mit Einzelwerten stehen im [Prüfprotokoll](pruefprotokoll.md).
 | Stromstufen | Leaf folgt Schritten von etwa 0,3 A ohne Rundung auf ganze Ampere, einzelne 60-mA-Schritte nicht erkennbar ([Prüfprotokoll](pruefprotokoll.md#2-laden-mit-fahrzeug-stufe-d-zweites-gerät)) |
 | Uhrzeit | Abgleich per NTP, Uhrzeit aus der RTC nach Neustart und Update; Gang nach Zephyr-Patch `0003` nur noch der Quarz (-53 bzw. +21 ppm) |
 | Stacks | keiner über 82 % ([Ressourcen](#ressourcen)) |
+| Ausführung STM32F437 | Start mit F2-Bootloader, Netz (DHCP, Ping, HTTP); sonst nicht geprüft ([Prüfprotokoll](pruefprotokoll.md#3-ausführung-mit-stm32f437-drittes-gerät)) |
 
 Bekannte Grenzen: Keep-Alive-Verbindungen belegen je einen der 4 HTTP-Plätze bis 5 s;
 weitere werden abgewiesen. Stumme Verbindungen, die ständig nachkommen, blockieren die

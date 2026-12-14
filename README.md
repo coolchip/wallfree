@@ -203,8 +203,9 @@ ab (Version aus der Datei `VERSION`, bei Zwischenständen mit Commit im Namen).
 
 Es gibt die Steuerung auch selten mit einem STM32F437 statt des STM32F207 (gleiche Pinbelegung,
 anderer Bootloader des Herstellers). Dafür ist das Ziel `ev_cc_ac1/stm32f437xx` gedacht
-(`scripts/build-image.sh --f437`, Abbild `build/wallfree-f437-<version>.bin`); es ist noch nicht
-auf der Hardware geprüft und lässt sich nicht über die Weboberfläche aufspielen.
+(`scripts/build-image.sh --f437`, Abbild `build/wallfree-f437-<version>.bin`); es startet auf einer
+solchen Steuerung, ist darüber hinaus noch nicht geprüft und lässt sich nicht über die
+Weboberfläche aufspielen.
 
 Das Abbild `build/ev_cc_ac1/zephyr/zephyr.bin` trägt am Ende eine Prüfsumme
 (`scripts/image-trailer.py`) und wird über die Weboberfläche (System, Firmware-Update) an den
