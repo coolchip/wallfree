@@ -554,6 +554,12 @@ void hw_reset_take(uint32_t *flags, uint32_t *bkp, uint32_t *detail, uint32_t *p
 	(void)nsi_host_setenv(RESET_ENV, "", 1);
 }
 
+void hw_supply_note(bool low)
+{
+	/* ohne Backup-Register: ein Prozessstart ist immer Einschalten */
+	ARG_UNUSED(low);
+}
+
 void hw_fault_note(unsigned int reason, uint32_t pc)
 {
 	posix_print_warning("SIM: Fehler %u bei pc 0x%08x\n", reason, pc);

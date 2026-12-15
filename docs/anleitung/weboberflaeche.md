@@ -96,12 +96,13 @@ die Einrichtung offen ist, weist eine Leiste oben auf jeder Seite darauf hin.
 1. **Hinweise:** lesen und „Gelesen und verstanden“ ankreuzen.
 2. **Modbus:** Modbus TCP wie bei wallbe/Compleo bei Bedarf einschalten
    ([7.4](#74-modbus)).
-3. **Bisherige Einstellungen:** Die Seite zeigt, wie Frontanzeige, Eingänge,
-   Schützüberwachung und Netzwerk unter der Originalfirmware eingestellt waren, und hebt
-   Abweichungen hervor. **Bisherige Einstellungen übernehmen** übernimmt sie (dazu auch
-   Verriegelungszeiten, Verhalten bei Status D und Überstromabschaltung); das geht nur ohne angestecktes Fahrzeug. Eine bisherige feste
-   IP-Adresse wirkt nach dem nächsten Neustart. Findet die Steuerung keine Einstellungen der
-   Originalfirmware, entfällt der Schritt.
+3. **Bisherige Einstellungen:** Die Seite zeigt alle Einstellungen, die Wallfree von der
+   Originalfirmware übernehmen kann, je mit dem bisherigen und dem jetzigen Wert: Ausgänge,
+   Eingänge, Schützüberwachung, Verriegelungszeiten, Verhalten bei Status D,
+   Überstromabschaltung und Netzwerk. Abweichende Zeilen sind hervorgehoben und angehakt.
+   **Ausgewählte übernehmen** übernimmt nur die angehakten Zeilen; Häkchen lassen sich
+   setzen und entfernen. Eine übernommene feste IP-Adresse wirkt nach dem nächsten Neustart.
+   Findet die Steuerung keine Einstellungen der Originalfirmware, entfällt der Schritt.
 4. **Schalter:** Bild von Drehschalter und DIP-Schaltern mit Hinweisen zu widersprüchlichen
    Stellungen und typischen Einstellungen. Die Steuerung liest die Schalter nur beim Start.
 
@@ -511,7 +512,7 @@ Modbus-Verbindung. Die Registeradressen entsprechen denen der wallbe Eco 2.0 (Po
 
 | Parameter | Werk | Beschreibung |
 | --- | --- | --- |
-| Modbus TCP einschalten (`modbus_enable`) | aus | Öffnet Port 502. Die Seite fragt vor dem Einschalten nach. **Modbus TCP kennt keine Anmeldung: Jedes Gerät im Netz kann dann Ladestrom, Freigabe und Verriegelung steuern und Einstellungen ändern.** Nur in einem vertrauenswürdigen Netz einschalten. |
+| Modbus TCP einschalten (`modbus_enable`) | aus | Öffnet Port 502. **Modbus TCP kennt keine Anmeldung: Jedes Gerät im Netz kann dann Ladestrom, Freigabe und Verriegelung steuern und Einstellungen ändern.** Nur in einem vertrauenswürdigen Netz einschalten. |
 
 Über Modbus lassen sich Zustände, Fehler, Ein- und Ausgänge, Zählerwerte und Einstellungen
 lesen. Schreiben lassen sich wie im Original Freigabe, Ladestrom, andere Steuerwerte und
@@ -561,7 +562,7 @@ Sie es deshalb nur in einem vertrauenswürdigen Netz.
 | --- | --- |
 | Firmware | Version der Firmware (z. B. „Wallfree 0.1“), darunter klein der Build (Stand des Quelltexts, für Fehlermeldungen) |
 | Laufzeit | Zeit seit dem letzten Start |
-| Letzter Reset | Grund des letzten Starts: Einschalten, Neustart auf Anforderung (Oberfläche oder Konsole), Firmware-Update, Werksreset, Reset-Taster, Spannungseinbruch, Watchdog, Überwachung bzw. Schnittstelle hing (die Überwachung hat neu gestartet; in Klammern, welche: z. B. „Ladelogik reagierte nicht“), Programmfehler (mit Programmstelle im Protokoll) |
+| Letzter Reset | Grund des letzten Starts: Einschalten, Neustart auf Anforderung (Oberfläche oder Konsole), Firmware-Update, Werksreset, Reset-Taster, Netzausfall, Spannungseinbruch, Watchdog, Überwachung bzw. Schnittstelle hing (die Überwachung hat neu gestartet; in Klammern, welche: z. B. „Ladelogik reagierte nicht“), Programmfehler (mit Programmstelle im Protokoll) |
 | MAC-Adresse | Hardware-Adresse der Netzwerkschnittstelle (vom Hersteller vergeben, wie in der Originalfirmware); unter ihr kennt der Router die Wallbox, z. B. für eine feste IP-Adresse |
 | Prüfsumme | Prüfsumme der laufenden Firmware; „beschädigt, Laden gesperrt“, wenn sie nicht stimmt (z. B. nach einem unvollständigen Update) |
 | Letztes Update | nur nach einem Firmware-Update: erfolgreich oder fehlgeschlagen |

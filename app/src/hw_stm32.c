@@ -602,6 +602,12 @@ void hw_fault_note(unsigned int reason, uint32_t pc)
 	LL_RTC_BAK_SetRegister(RTC, LL_RTC_BKP_DR18, wf_reset_detail_bkp(WF_RSTD_FAULT, reason));
 }
 
+void hw_supply_note(bool low)
+{
+	bkp_access();
+	LL_RTC_BAK_SetRegister(RTC, RESET_BKP, low ? wf_reset_bkp_value(WF_RST_POWER_LOSS) : 0);
+}
+
 void hw_reset_detail(enum wf_reset_detail d)
 {
 	bkp_access();

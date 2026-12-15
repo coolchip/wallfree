@@ -84,7 +84,7 @@ Typische Einstellungen:
 | --- | --- |
 | mit fest angeschlossenem Ladekabel, ohne Schlüsselschalter, mit evcc | D10 |
 | mit Steckdose und Verriegelung mit Rückmeldung, mit Schlüsselschalter | D1, D2, D3, D4, D6, D7 |
-| wie vor, zusätzlich mit evcc; der Schlüssel lädt unabhängig von evcc | D1, D2, D3, D4, D6, D7, D10 |
+| Steckdose mit Verriegelung und Rückmeldung, mit Schlüsselschalter und evcc: evcc startet und stoppt das Laden; Schlüssel an lädt mit dem Höchststrom, egal was evcc vorgibt | D1, D2, D3, D4, D6, D7, D10 |
 
 Wie Freigabe, Schlüsselschalter und Energiemanagement zusammenwirken:
 [Bedienungsanleitung, Abschnitt 10.4](anleitung/weboberflaeche.md#104-freigabe-und-verfügbarkeit).

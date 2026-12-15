@@ -286,7 +286,7 @@ function Msg({ m }) {
 
 // Resetgrund und genauerer Ausloeser (SOLL-RT-14), Texte fuer Protokoll und System
 const RESET = { power_on: 'Einschalten', user_restart: 'Neustart auf Anforderung', update: 'Firmware-Update',
-	factory_reset: 'Werksreset', reset_pin: 'Reset-Taster', brownout: 'Spannungseinbruch',
+	factory_reset: 'Werksreset', reset_pin: 'Reset-Taster', power_loss: 'Netzausfall', brownout: 'Spannungseinbruch',
 	watchdog: 'Watchdog', window_watchdog: 'Watchdog', supervision_limit: 'Überwachung',
 	interface_hang: 'Schnittstelle hing', fault: 'Programmfehler', software: 'Software', low_power: 'Energiesparen',
 	unknown: 'unbekannt' };
@@ -702,10 +702,6 @@ const SYS_PARTS = {
 	temperatur: ['Prozessortemperatur', ['mcu_']],
 };
 
-const MODBUS_WARN = 'Modbus TCP kennt keine Anmeldung: Jedes Gerät im Netz kann dann Ladestrom, '
-	+ 'Freigabe und Verriegelung steuern und die Einstellungen der Ladelogik und des Netzwerks ändern. '
-	+ 'Nur einschalten, wenn das Netz vertrauenswürdig ist. Einschalten?';
-
 function ModbusInfo() {
 	return html`<p class="muted">Modbus TCP auf Port 502 mit der Registertabelle der wallbe Eco 2.0,
 		z. B. für die evcc-Vorlage <code>wallbe</code>, Home Assistant oder ioBroker mit Modbus-Verbindung.
@@ -737,7 +733,6 @@ function SysConfig({ part }) {
 	const save = async (ev) => {
 		ev.preventDefault();
 		const body = { ...edit };
-		if (body.modbus_enable && !cfg.saved.modbus_enable && !confirm(MODBUS_WARN)) return;
 		for (const n of Object.keys(body)) {
 			if (!codes.has(n)) continue;
 			const x = Number(String(body[n]).trim().replace(',', '.'));
@@ -1473,7 +1468,7 @@ const DIP_TEXT = ['Steckdose: Belastbarkeit des Ladekabels (PP) auswerten',
 const DIP_TYPICAL = [
 	['fest angeschlossenes Ladekabel, ohne Schlüsselschalter, mit evcc', [10]],
 	['Steckdose mit Verriegelung und Rückmeldung, mit Schlüsselschalter', [1, 2, 3, 4, 6, 7]],
-	['wie vor, zusätzlich mit evcc; der Schlüssel lädt unabhängig von evcc', [1, 2, 3, 4, 6, 7, 10]],
+	['Steckdose mit Verriegelung und Rückmeldung, mit Schlüsselschalter und evcc: evcc startet und stoppt das Laden; Schlüssel an lädt mit dem Höchststrom, egal was evcc vorgibt', [1, 2, 3, 4, 6, 7, 10]],
 ];
 const ROTARY_A = ['5-%-Modus (kein Laden)', '6 A', '10 A', '13 A', '16 A', '20 A', '32 A', '63 A', '70 A', '80 A'];
 
@@ -1487,7 +1482,7 @@ function switchHints(dip, rotary, ld) {
 	if (on(6) && !on(4)) h.push(['warn', 'D6 (Rückmeldung) ohne D4 (Verriegelung) ist wirkungslos.']);
 	if (on(4) && on(6) && ld === 3) h.push(['warn', 'Bei wallbe-Ladestationen meldet der Verriegelungsmotor nur einen kurzen Impuls. Eingang LD steht auf „Dauersignal“, damit schlägt das Verriegeln fehl.', 'ld']);
 	if (on(4) && !on(1)) h.push(['warn', 'Verriegelung (D4) ohne Steckdose (D1): bei fest angeschlossenem Kabel meist nicht gewollt.']);
-	if (on(7) && on(10)) h.push(['ok', 'D7 und D10: evcc startet das Laden über den Ladestrom; der Schlüssel lädt unabhängig davon mit dem Höchststrom.']);
+	if (on(7) && on(10)) h.push(['ok', 'D7 und D10: evcc startet und stoppt das Laden über den Ladestrom. Steht der Schlüssel auf an, lädt die Station mit dem Höchststrom, egal was evcc vorgibt.']);
 	return h;
 }
 
@@ -1537,16 +1532,25 @@ function WizSelect({ name, value, opts, onSaved, only }) {
 const FRONT = [['rot', 'ER', 0, '#e5484d'], ['blau', 'VR', 2, '#3b82f6'], ['grün', 'CR', 3, '#22c55e']];
 const FRONT_WALLBE = { out_function_er: 15, out_function_vr: 16, out_function_cr: 40 };
 
-// Einstellungen der Originalsteuerung (Sektor 3, SOLL-SETUP-03); uebernommen werden alle
-// Felder nach SOLL-NVM-10, gezeigt die fuer Anwender wichtigen
+// Einstellungen der Originalsteuerung (Sektor 3, SOLL-SETUP-03): alle Felder nach SOLL-NVM-10,
+// einzeln waehlbar; geschrieben wird wie unter Einstellungen (POST /evse/params)
 const ORIG_ROWS = [
 	['out_function_er', 'Ausgang ER (Ring rot)'], ['out_function_lr', 'Ausgang LR'],
 	['out_function_vr', 'Ausgang VR (Ring blau)'], ['out_function_cr', 'Ausgang CR (Ring grün)'],
 	['in_function_ld', 'Eingang LD'], ['in_function_en', 'Eingang EN'], ['in_function_ml', 'Eingang ML'],
 	['in_function_xr', 'Eingang XR'], ['in_function_in', 'Eingang IN'],
 	['contactor_monitor', 'Schützüberwachung'],
+	['lock_pulse', 'Impuls Verriegeln'], ['unlock_pulse', 'Impuls Entriegeln'],
+	['lock_cycle_gap', 'Abstand der Verriegelungszyklen'],
+	['reject_state_d', 'Status D (Belüftung) abweisen', ['nein', 'ja']],
+	['overcurrent_enable', 'Überstromabschaltung', ['aus', 'ein']],
 ];
 const optText = (name, v) => v === undefined ? '–' : v + ' – ' + ((paramOpts(name) || [])[v] || '?');
+const origText = ([n, , o], v, info) => v === undefined ? '–' : o ? (o[v] || v)
+	: paramOpts(n) ? optText(n, v) : v + ((info && info.unit) ? ' ' + info.unit : '');
+const netOf = (c) => c && (c.net_dhcp ? 'automatisch (DHCP)'
+	: 'fest ' + c.net_ip + ', Maske ' + c.net_netmask + ', Gateway ' + c.net_gateway);
+const NET_KEYS = ['net_dhcp', 'net_ip', 'net_netmask', 'net_gateway'];
 
 function FrontRing({ outputs }) {
 	const lit = FRONT.filter(([, , bit]) => (outputs >> bit) & 1);
@@ -1564,11 +1568,16 @@ function Wizard({ setupDone, onDone }) {
 	const [vals, setVals] = useState({});
 	const [read, setRead] = useState(false);
 	const [modbus, setModbus] = useState(null); // null = noch nicht gelesen
+	const [sys, setSys] = useState(null);
+	const [info, setInfo] = useState([]);
+	const [pick, setPick] = useState(null); // gewaehlte Zeilen fuer die Uebernahme
+	const loadSys = () => api('/system/config').then((c) => { setSys(c.saved); return c.saved; });
 	useEffect(() => {
-		api('/system/config').then((c) => {
-			setModbus(!!c.saved.modbus_enable);
-			setRead(!!c.saved.setup_read);
+		loadSys().then((c) => {
+			setModbus(!!c.modbus_enable);
+			setRead(!!c.setup_read);
 		}).catch(() => {});
+		api('/evse/param_info').then(setInfo).catch(() => {});
 	}, []);
 	const setReadOn = async (on) => {
 		setRead(on);
@@ -1576,7 +1585,6 @@ function Wizard({ setupDone, onDone }) {
 		catch (e) { setRead(!on); setMsg({ ok: false, text: e.message }); }
 	};
 	const setModbusOn = async (on) => {
-		if (on && !confirm(MODBUS_WARN)) return;
 		try {
 			await post('/system/config', { modbus_enable: on });
 			setModbus(on);
@@ -1589,7 +1597,7 @@ function Wizard({ setupDone, onDone }) {
 	const load = () => api('/evse/params').then(setVals).catch(() => { /* Verbindung zeigt der Kopf */ });
 	useEvery(load, 2000);
 	const first = !setupDone;
-	const go = (n) => { setStep(n); scrollTo(0, 0); };
+	const go = (n) => { setStep(n); setMsg(null); scrollTo(0, 0); };
 	const canNext = step !== 0 || read;
 	const dip = vals.dip_override, rotary = vals.rotary, ld = vals.in_function_ld;
 	const dipOn = (n) => dip !== undefined && (dip >> (n - 1)) & 1;
@@ -1598,22 +1606,50 @@ function Wizard({ setupDone, onDone }) {
 		try { await post('/evse/params', FRONT_WALLBE); setMsg({ ok: true, text: 'Vorlage übernommen' }); load(); }
 		catch (e) { setMsg({ ok: false, text: e.message }); }
 	};
-	const importOrig = async () => {
-		try {
-			const r = await post('/system/original', {});
-			const bad = Object.entries(r.rejected || {});
-			setMsg({ ok: !bad.length, text: 'Bisherige Einstellungen übernommen' + (bad.length
-				? '; nicht übernommen: ' + bad.map(([k, v]) => k + ' (' + v + ')').join(', ') : '')
-				+ (r.restart_required ? '. Die Netzwerkeinstellungen wirken nach dem nächsten Neustart.' : '') });
-			load();
-		} catch (e) {
-			setMsg({ ok: false, text: e.status === 409 ? 'Nur ohne angestecktes Fahrzeug möglich.' : e.message });
-		}
-	};
 	const ov = orig && orig.params || {};
-	const origDiff = ORIG_ROWS.filter(([n]) => vals[n] !== undefined && ov[n] !== undefined && vals[n] !== ov[n]).length;
 	const net = orig && orig.network;
-	const netText = net ? (net.net_dhcp ? 'automatisch (DHCP)' : 'fest ' + net.net_ip) : '–';
+	const pinfo = (n) => info.find((p) => p.name === n);
+	// uebernehmbar: im Original vorhanden und im Bereich der Steuerung
+	const usable = (n) => {
+		const p = pinfo(n), v = ov[n];
+		return v !== undefined && (!p || (v >= p.min && v <= p.max));
+	};
+	const differs = (n) => vals[n] !== undefined && ov[n] !== undefined && vals[n] !== ov[n];
+	const netDiffers = !!(net && sys && (!!net.net_dhcp !== !!sys.net_dhcp
+		|| (!net.net_dhcp && NET_KEYS.slice(1).some((k) => net[k] !== sys[k]))));
+	const origDiff = ORIG_ROWS.filter(([n]) => differs(n) && usable(n)).length + (netDiffers ? 1 : 0);
+	// Vorauswahl: alle abweichenden, uebernehmbaren Zeilen
+	const sel = pick || new Set(ORIG_ROWS.filter(([n]) => differs(n) && usable(n)).map(([n]) => n)
+		.concat(netDiffers ? ['net'] : []));
+	const toggle = (n, on) => { const x = new Set(sel); on ? x.add(n) : x.delete(n); setPick(x); };
+	const importOrig = async () => {
+		const body = {};
+		ORIG_ROWS.forEach(([n]) => { if (sel.has(n)) body[n] = ov[n]; });
+		const bad = [];
+		let restart = false;
+		try {
+			if (Object.keys(body).length) {
+				try { await post('/evse/params', body); } catch (e) {
+					const errs = e.body && e.body.errors;
+					if (!errs) throw e;
+					Object.entries(errs).forEach(([k, v]) => bad.push(k + ' (' + v + ')'));
+				}
+			}
+			if (sel.has('net') && net) {
+				const nb = { net_dhcp: !!net.net_dhcp };
+				if (!net.net_dhcp) NET_KEYS.slice(1).forEach((k) => { nb[k] = net[k]; });
+				const r = await post('/system/config', nb);
+				restart = !!r.restart_required;
+			}
+			const n = Object.keys(body).length - bad.length + (sel.has('net') ? 1 : 0);
+			setMsg({ ok: !bad.length, text: n + ' Einstellung' + (n === 1 ? '' : 'en') + ' übernommen'
+				+ (bad.length ? '; nicht übernommen: ' + bad.join(', ') : '')
+				+ (restart ? '. Die Netzwerkeinstellungen wirken nach dem nächsten Neustart.' : '') });
+			setPick(new Set());
+			load();
+			loadSys().catch(() => {});
+		} catch (e) { setMsg({ ok: false, text: e.message }); }
+	};
 	const setLdPulse = async () => {
 		try { await post('/evse/params', { in_function_ld: 22 }); setMsg({ ok: true, text: 'Eingang LD auf Impuls gestellt' }); load(); }
 		catch (e) { setMsg({ ok: false, text: e.message }); }
@@ -1662,22 +1698,30 @@ function Wizard({ setupDone, onDone }) {
 			<div class="wiz-note ok">Keine Einstellungen der Originalsteuerung gefunden (z. B. nach einem
 				Werksreset der Originalfirmware). Dieser Schritt entfällt.</div>` : html`
 			<p>Die Originalsteuerung hat ihre Einstellungen in einem eigenen Speicherbereich abgelegt, den
-				Wallfree nicht überschreibt. Wallfree kann daraus übernehmen, wie Frontanzeige, Eingänge,
-				Schützüberwachung und Netzwerk bisher eingestellt waren; Abweichungen sind hervorgehoben. Mit
-				übernommen werden auch Verriegelungszeiten, Verhalten bei Status D und Überstromabschaltung.</p>
-			<table class="wiz-front"><tr><th></th><th>bisher</th><th>jetzt</th></tr>
-				${ORIG_ROWS.map(([n, t]) => {
-					const diff = vals[n] !== undefined && vals[n] !== ov[n];
-					return html`<tr class=${diff ? 'act' : ''}><td>${t}</td><td>${optText(n, ov[n])}</td>
-						<td>${optText(n, vals[n])}</td></tr>`;
+				Wallfree nicht überschreibt. Die Tabelle zeigt alle Einstellungen, die Wallfree daraus übernehmen
+				kann. Übernommen werden nur die angehakten Zeilen; abweichende sind hervorgehoben und
+				vorausgewählt.</p>
+			<table class="wiz-front wiz-orig"><tr><th></th><th></th><th>bisher</th><th>jetzt</th></tr>
+				${ORIG_ROWS.map((row) => {
+					const [n, t] = row, ok = usable(n);
+					return html`<tr class=${differs(n) ? 'act' : ''}>
+						<td><input type="checkbox" aria-label=${t + ' übernehmen'} disabled=${!ok}
+							checked=${ok && sel.has(n)} onChange=${(e) => toggle(n, e.target.checked)} /></td>
+						<td>${t}</td><td>${origText(row, ov[n], pinfo(n))}${!ok && ov[n] !== undefined
+							? html` <span class="muted">(hier nicht zulässig)</span>` : ''}</td>
+						<td>${origText(row, vals[n], pinfo(n))}</td></tr>`;
 				})}
-				<tr><td>Netzwerk</td><td>${netText}</td><td></td></tr></table>
-			<div class="row actions"><button class=${origDiff ? 'primary' : ''} onClick=${importOrig}>Bisherige Einstellungen übernehmen</button></div>
-			${!origDiff && html`<div class="wiz-note ok">Die gezeigten Einstellungen entsprechen der Originalsteuerung.</div>`}
+				<tr class=${netDiffers ? 'act' : ''}>
+					<td><input type="checkbox" aria-label="Netzwerk übernehmen" disabled=${!net}
+						checked=${!!net && sel.has('net')} onChange=${(e) => toggle('net', e.target.checked)} /></td>
+					<td>Netzwerk</td><td>${netOf(net) || '–'}</td><td>${netOf(sys) || '–'}</td></tr></table>
+			<div class="row actions"><button class=${sel.size ? 'primary' : ''} disabled=${!sel.size}
+				onClick=${importOrig}>Ausgewählte übernehmen (${sel.size})</button></div>
+			${!origDiff && html`<div class="wiz-note ok">Die Einstellungen entsprechen der Originalsteuerung.</div>`}
 			<${Msg} m=${msg} />
-			<p class="muted msg">Übernehmen geht nur ohne angestecktes Fahrzeug. Die Netzwerkeinstellungen
-				(feste Adresse oder DHCP) wirken nach dem nächsten Neustart; die Ladestation ist dann wieder
-				unter ihrer bisherigen Adresse erreichbar.</p>`,
+			<p class="muted msg">Die Netzwerkeinstellungen (feste Adresse oder DHCP) wirken nach dem nächsten
+				Neustart; mit übernommener fester Adresse ist die Ladestation dann unter ihrer bisherigen
+				Adresse erreichbar.</p>`,
 		// 4 Schalter
 		() => html`
 			<p>So stehen Drehschalter und DIP-Schalter gerade (gelesen beim letzten Start):</p>
@@ -1722,7 +1766,7 @@ function Wizard({ setupDone, onDone }) {
 				<tr><td>DIP an</td><td class="num">${dip === undefined ? '–' : dipText(dip)}</td></tr>
 				<tr><td>Frontanzeige</td><td class="num wrap">${FRONT.map(([f, o]) => f + ': ' + (OUT_CODES[vals['out_function_' + o.toLowerCase()]] || '–')).join(' · ')}</td></tr>
 			</table>
-			${hints.some(([c]) => c !== 'ok') && html`<div class="wiz-note warn">Bei den Schaltern gibt es noch Hinweise (Schritt 3).</div>`}
+			${hints.some(([c]) => c !== 'ok') && html`<div class="wiz-note warn">Bei den Schaltern gibt es noch Hinweise (Schritt 4).</div>`}
 			<p>Alles lässt sich später unter Einstellungen ändern; den Assistenten startet man erneut unter System.</p>`,
 	];
 

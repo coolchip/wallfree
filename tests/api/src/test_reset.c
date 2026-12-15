@@ -22,7 +22,7 @@ ZTEST(api_reset, test_classify)
 	zassert_equal(wf_reset_classify(0, 0), WF_RST_UNKNOWN);
 
 	/* Software-Reset mit und ohne Code */
-	for (enum wf_reset r = WF_RST_LIMIT; r < WF_RST_COUNT; r++) {
+	for (enum wf_reset r = WF_RST_LIMIT; r < WF_RST_POWER_LOSS; r++) {
 		zassert_equal(wf_reset_classify(WF_RSTF_SFT | pin, wf_reset_bkp_value(r)), r);
 	}
 	zassert_equal(wf_reset_classify(WF_RSTF_SFT, 0), WF_RST_SOFT);
@@ -31,6 +31,16 @@ ZTEST(api_reset, test_classify)
 		      "nur Software-Codes");
 	/* Code ohne Software-Reset (z. B. Stromausfall danach): ignoriert */
 	zassert_equal(wf_reset_classify(WF_RSTF_POR, wf_reset_bkp_value(WF_RST_USER)), WF_RST_POWER);
+
+	/* F45: Merker Netzausfall bei Reset ueber NRST (Spannungsueberwachung), POR oder BOR */
+	const uint32_t loss = wf_reset_bkp_value(WF_RST_POWER_LOSS);
+
+	zassert_equal(wf_reset_classify(pin, loss), WF_RST_POWER_LOSS);
+	zassert_equal(wf_reset_classify(WF_RSTF_POR | WF_RSTF_BOR | pin, loss), WF_RST_POWER_LOSS);
+	zassert_equal(wf_reset_classify(WF_RSTF_BOR | pin, loss), WF_RST_POWER_LOSS);
+	zassert_equal(wf_reset_classify(WF_RSTF_IWDG | pin, loss), WF_RST_IWDG, "Watchdog zuerst");
+	zassert_equal(wf_reset_classify(WF_RSTF_SFT | pin, loss), WF_RST_SOFT,
+		      "kein Software-Code");
 }
 
 ZTEST(api_reset, test_names)
@@ -40,6 +50,7 @@ ZTEST(api_reset, test_names)
 	}
 	zassert_str_equal(wf_reset_name(WF_RST_USER), "user_restart");
 	zassert_str_equal(wf_reset_name(WF_RST_UPDATE), "update");
+	zassert_str_equal(wf_reset_name(WF_RST_POWER_LOSS), "power_loss");
 	zassert_str_equal(wf_reset_name(WF_RST_COUNT), "unknown");
 }
 

@@ -229,6 +229,7 @@ static void charger_entry(void *p1, void *p2, void *p3)
 	ARG_UNUSED(p3);
 	uint32_t last_seq = 0;
 	enum evse_lock_state last_lock = EVSE_LOCK_INIT;
+	bool last_supply_low = false;
 
 	for (;;) {
 		struct evse_inputs in = {0};
@@ -263,8 +264,15 @@ static void charger_entry(void *p1, void *p2, void *p3)
 		wf_ev_snap_take(&ev, &snap_after);
 		out = ev.out;
 		bool p_errors = (ev.errors & EVSE_ERR_CLASS_P) != 0;
+		bool supply_low = (ev.errors & EVSE_ERR_SUPPLY) && !ev.supply_ok;
 		enum evse_lock_state lock = ev.lock.state;
 		k_mutex_unlock(&ev_mtx);
+
+		/* Netzausfall fuer den Resetgrund merken (SOLL-RT-14, F45) */
+		if (supply_low != last_supply_low) {
+			last_supply_low = supply_low;
+			hw_supply_note(supply_low);
+		}
 
 		events_post(&snap_before, &snap_after, now);
 

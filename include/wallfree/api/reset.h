@@ -38,6 +38,9 @@ enum wf_reset {
 	WF_RST_FACTORY,      /**< nach Werkseinstellungen */
 	WF_RST_NET_HANG,     /**< Netz-/Shell-Thread haengt (SOLL-RT-11) */
 	WF_RST_UPDATE,       /**< Uebergabe an den Bootloader (SOLL-BOOT-30) */
+	/* Merker im Backup-Register, solange die Versorgung zu niedrig ist (ERR-SUPPLY);
+	 * gilt bei Reset ueber Pin, POR oder BOR, nicht bei Software-Reset */
+	WF_RST_POWER_LOSS,   /**< Netzausfall (SOLL-RT-14, F45) */
 	WF_RST_COUNT,
 };
 

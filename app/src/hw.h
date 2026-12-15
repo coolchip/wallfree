@@ -75,6 +75,12 @@ FUNC_NORETURN void hw_reset_with(enum wf_reset code);
  */
 void hw_fault_note(unsigned int reason, uint32_t pc);
 
+/**
+ * Merker Netzausfall (SOLL-RT-14, F45): @p low = true schreibt WF_RST_POWER_LOSS in
+ * Backup-Register 19, false loescht ihn. Nur bei Aenderung aufrufen.
+ */
+void hw_supply_note(bool low);
+
 /** Genauerer Ausloeser vor einem Software-Reset (Backup-Register 18, SOLL-RT-14). */
 void hw_reset_detail(enum wf_reset_detail d);
 
