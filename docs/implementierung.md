@@ -14,7 +14,7 @@ Tests: [Test und Simulation](test-und-simulation.md).
 | API-Bausteine (`lib/api`) | fertig, PC-getestet |
 | Energiezähler (`lib/meter`, Zählerthread, nur Anzeige) | fertig, PC-getestet, in der Simulation Ende-zu-Ende und gegen evcc geprüft; Modbus-Anbindung auf UART4 auf dem Testgerät gegen eine Zähler-Nachbildung und einen echten ABB B23 (ohne Laststrom) geprüft |
 | MQTT-Client (`lib/api/mqtt.c`, `mqtt_task.c`) | fertig, PC-getestet, in der Simulation Ende-zu-Ende und auf dem Testgerät gegen Mosquitto geprüft |
-| Modbus TCP wie wallbe (`lib/api/modbus.c`, `modbus_task.c`, F41) | umgesetzt, PC-getestet, in der Simulation Ende-zu-Ende mit einem Modbus-Client und mit evcc 0.83 (Typ `wallbe`); auf der Steuerung noch nicht geprüft |
+| Modbus TCP wie wallbe (`lib/api/modbus.c`, `modbus_task.c`, F41) | umgesetzt, PC-getestet, in der Simulation Ende-zu-Ende mit einem Modbus-Client und mit evcc 0.83 (Typ `wallbe`); auf der Steuerung (drittes Gerät) direkt mit einem Modbus-Client geprüft, mit evcc noch nicht |
 | Anwendung (`app/`) | baut für `ev_cc_ac1` ohne Warnung; als PC-Simulation Ende-zu-Ende getestet; auf dem Testgerät unter Netzlast geprüft |
 | Weboberfläche (`web/`) | fertig (Bereiche, Verlauf, Auswahllisten, Begriffe), Browser-Durchlauf in der Simulation, auf dem Testgerät im Einsatz |
 | Einrichtungsassistent (F42, SOLL-SETUP-*) | umgesetzt: Ladesperre bis `setup_done`, Übernahme der Originaleinstellungen über HTTP; PC- und Ende-zu-Ende-getestet, auf der Steuerung noch nicht |
@@ -450,6 +450,6 @@ ist (die Kommandos sind kurz; `reboot` und `bootloader` kehren sofort zurück).
 - Erreichbarkeit unter Verbindungsflut: mit 12 Netzkontexten und 1,5 s TIME_WAIT werden neue
   HTTP-Verbindungen abgewiesen, solange die Flut anhält (etwa 1 s danach wieder erreichbar).
 - Zephyr-Patches `0001`..`0003` bei Zephyr einreichen.
-- Modbus TCP auf der Steuerung prüfen, mit evcc (Typ `wallbe`) und einer Hausautomation.
+- Modbus TCP auf der Steuerung mit evcc (Typ `wallbe`) und einer Hausautomation prüfen; offen auch die Wirkung des Sollstroms auf die PWM, Verriegeln über Coil 465 und Schreiben der Netzwerkregister.
 - Einrichtungsassistent auf der Steuerung prüfen (Update von 0.2: gilt als eingerichtet; Übernahme aus Sektor 3).
 - Ziel von PE1 (F15). Das Relais C3/C4 schaltet PE2 zusammen mit C1/C2.

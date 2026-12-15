@@ -252,3 +252,25 @@ einem Bootloader, der die Anwendung ab `0x08040000` erwartet.
 2. **Start nach Aus/Ein:** Der F2-Bootloader startet Wallfree; MAC aus dem OTP, Adresse per DHCP,
    Ping 3/3 (0,8 ms), HTTP antwortet von Wallfree (401 mit Digest-Aufforderung). Angemeldet,
    Ladefunktionen, Ein-/Ausgänge und Update über die Weboberfläche: nicht geprüft.
+3. **Netzausfall (2026-12-15)** mit F43/F44 (`0.3-dev-b5914b8`, Update nur Sektor 4..7 per SWD):
+   Versorgung abgeschaltet, ohne Fahrzeug. Die Goldcaps halten die Steuerung zunächst; nach
+   wenigen Sekunden `SUPPLY` und S1 -> S9 (rote LED), kein Verriegeln, keine RCM- oder
+   CP-Fehler; nach einigen Minuten erlischt die LED. Nach dem Wiedereinschalten S0 -> S1, als
+   Resetgrund aber „Reset-Taster“: Gesetzt war nur das Flag des Reset-Pins (vermutlich Spannungsüberwachung an
+   NRST, Prozessor noch über seiner POR-Schwelle). Daraus F45 (Resetgrund Netzausfall); mit F45
+   wiederholt: Versorgung aus, bis die LED erlischt, wieder ein -> Resetgrund „Netzausfall“.
+4. **Modbus TCP (2026-12-15)**, eingeschaltet im Einrichtungsassistenten, ohne Fahrzeug, mit
+   einem eigenen Prüfskript (Funktionscodes direkt, Unit-ID 255 und 1):
+   - Lesen: 100 = `'A'`, 104/802 DIP 0, 105/106 und 149..154 Firmwarestand als Text, 107/155
+     keine Fehler, 300 = 0 (kein Fahrzeug), 528 = 160 und 801/3384 = 16 (Drehschalter 16 A),
+     Hostname 310..314 (10 Zeichen), Adressen 315..326, Konfiguration 327..330, 390, 519..527 wie
+     unter Einstellungen; FC 4 liefert dasselbe wie FC 3, FC 2 dasselbe wie FC 1; Bits 200..208
+     (CR an), 400 Freigabe, 402 Verfügbarkeit, 404 DHCP, 436 Freigabe der Ladelogik.
+   - Grenzen: 125 Register in einer Anfrage, 126 -> Ausnahme 3; unbekannte Adresse lesen -> 0,
+     schreiben -> Ausnahme 2; Funktion 8 -> Ausnahme 1; 327 = 999 -> Ausnahme 3.
+   - Schreiben: 528 = 100 mit Coil 400 angenommen; 528 = 30 setzt die Stromsperre (Bit 467);
+     528 = 900 wird auf 800 begrenzt; Coil 468 (Pause) an und aus; danach alter Stand zurück
+     (528 = 160, Coil 400 an).
+   - Verbindungen: zwei gleichzeitig bedient, die dritte sofort geschlossen.
+   - Nicht geprüft: Wirkung des Sollstroms auf die PWM (kein Fahrzeug), Verriegeln über Coil 465,
+     Schreiben der Netzwerkregister, evcc mit der Vorlage `wallbe`.
