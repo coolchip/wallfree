@@ -420,7 +420,7 @@ mit Einzelwerten stehen im [Prüfprotokoll](pruefprotokoll.md).
 
 | Bereich | Ergebnis |
 | --- | --- |
-| Start, Netz | Start über den Original-Bootloader, Takt, Ethernet/PHY, DHCP, Geräte-MAC aus dem OTP |
+| Start, Netz | Start über den Original-Bootloader (auch mit dem von ihm laufend übergebenen SysTick, [Fallstricke](#fallstricke)), Takt, Ethernet/PHY, DHCP, Geräte-MAC aus dem OTP; Update von 0.2 auf 0.3-dev mit erhaltenen Einstellungen |
 | Ein- und Ausgänge, LEDs | EN, ML, XR, IN und LD je 12 V; ER/LR/VR/CR je 12 V an der Klemme; Power-, Error-, Ready- und Netzwerk-LED |
 | Verriegelung | LD meldet bei wallbe mit einem Impuls von grob 60..100 ms während der Fahrt: Code 22 nötig, mit Code 3 schlägt das Verriegeln fehl |
 | Prüfstecker: PP und CP | PP-Klassen 13/20/32/63 A, ungültiger Widerstand, Kabelabweisung; CP A..E mit den erwarteten Pegeln (B +8,95 V, C +6,05 V, negatives Plateau -11,5 V), PWM 26,6 % bei 16 A und 16,6 % bei 10 A, Diodenprüfung, Kurzschluss CP-PE |

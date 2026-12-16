@@ -240,6 +240,29 @@ Befunde, Umgang wird später geplant (Nutzer 2026-11-08):
    über die RTC (Uhrzeit über Neustarts, SOLL-TIME-04); die laufende Uhr zählt mit dem Quarz und
    wird stündlich per NTP abgeglichen (SOLL-TIME-03).
 
+**Update von 0.2 auf 0.3-dev (2026-12-17)**
+
+1. **Startschleife mit `c807b41`:** Update über die Weboberfläche, Upload vom Bootloader bestätigt
+   (die Seite wartete auf den Neustart). Danach keine LED, keine Antwort im Netz, der Link an der
+   Ethernet-Buchse ging im 3-s-Takt kurz an und aus; auch der Taster-Notweg wirkte nicht. Per SWD
+   (nur lesend, ohne Anhalten): BKP19 Resetgrund Prozessorausnahme, BKP18 Ausnahme 35
+   (`ILLEGAL_EPSR`), BKP17 PC 0; die Resetflags in RCC_CSR ungelöscht, Wallfree erreichte also
+   `main` nicht. Das Abbild im Flash war bitgleich mit der Datei.
+2. **Rückweg:** Sektor 4 per SWD gelöscht. Ohne gültigen Startvektor wartet der Bootloader unter
+   192.168.0.8 ohne Zeitgrenze auf eine Datei; `wallfree-0.2.bin` mit `scripts/update.sh
+   --upload-only` hochgeladen, Wallfree 0.2 lief wieder mit allen Einstellungen (Sektor 7 nicht
+   angefasst). openocd meldete beim Löschen der Sektoren 5 und 6 bzw. bei angehaltenem Prozessor
+   im Fehlerbehandler einen Fehler, obwohl Sektor 4 gelöscht war; das Löschen nur von Sektor 4 und
+   der Upload über den Bootloader sind der verlässliche Weg.
+3. **Ursache:** `c807b41` noch einmal aufgespielt, Hardware-Haltepunkt im Fehlerbehandler. Der
+   Aufrufstapel zeigte den SysTick-Interrupt mitten im Nullen von `.bss` (`z_prep_c` ->
+   `arch_bss_zero`), aus dem Zeitgeber-Interrupt ein Aufruf über Funktionszeiger 0. Der Bootloader
+   übergibt mit laufendem SysTick ([Fallstricke](implementierung.md#fallstricke)).
+4. **Korrektur `4528449`** (SysTick im Reset-Hook anhalten): erst über den Bootloader, dann
+   noch einmal über die Weboberfläche aufgespielt. Startet, Einstellungen aus 0.2 erhalten
+   (Anmeldung, Zähler verbunden), Resetgrund „Firmware-Update“, Update erfolgreich, Prozessor
+   STM32F207 angezeigt.
+
 ## 3. Ausführung mit STM32F437 (drittes Gerät)
 
 Einzelne Steuerung ohne Ladestation (kein Schütz, kein Fahrzeug), ab Werk mit STM32F437VIT6 und
