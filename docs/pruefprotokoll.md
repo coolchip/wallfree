@@ -261,7 +261,7 @@ Befunde, Umgang wird später geplant (Nutzer 2026-11-08):
 4. **Korrektur `4528449`** (SysTick im Reset-Hook anhalten): erst über den Bootloader, dann
    noch einmal über die Weboberfläche aufgespielt. Startet, Einstellungen aus 0.2 erhalten
    (Anmeldung, Zähler verbunden), Resetgrund „Firmware-Update“, Update erfolgreich, Prozessor
-   STM32F207 angezeigt.
+   STM32F207 angezeigt. Danach Laden mit dem Leaf über evcc ohne Auffälligkeiten.
 
 ## 3. Ausführung mit STM32F437 (drittes Gerät)
 
@@ -308,3 +308,6 @@ einem Bootloader, der die Anwendung ab `0x08040000` erwartet.
      Bit). Die negative CP-Halbwelle bricht also zuerst zusammen, das Laden endet sofort.
      Nach dem Wiedereinschalten „Start: Netzausfall“, Entriegeln beim Start, mit gestecktem
      Prüfstecker neuer Vorgang (S1 -> S2 -> S3; ohne D4 nur logisch verriegelt, SOLL-LOCK-01).
+6. **Update auf `4528449` (2026-12-17)** mit der Korrektur für den SysTick des Bootloaders
+   (siehe zweites Gerät), per SWD nur Sektor 4..6: startet, Einstellungen erhalten, Modbus TCP
+   antwortet, keine Fehler.
