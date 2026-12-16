@@ -252,7 +252,7 @@ einem Bootloader, der die Anwendung ab `0x08040000` erwartet.
 2. **Start nach Aus/Ein:** Der F2-Bootloader startet Wallfree; MAC aus dem OTP, Adresse per DHCP,
    Ping 3/3 (0,8 ms), HTTP antwortet von Wallfree (401 mit Digest-Aufforderung). Angemeldet,
    Ladefunktionen, Ein-/Ausgänge und Update über die Weboberfläche: nicht geprüft.
-3. **Netzausfall (2026-12-15)** mit F43/F44 (`0.3-dev-b5914b8`, Update nur Sektor 4..7 per SWD):
+3. **Netzausfall (2026-12-15)** mit F43/F44 (`0.3-dev-b5914b8`, Update per SWD; Sektor 4..7 gelöscht, also auch die Einstellungen):
    Versorgung abgeschaltet, ohne Fahrzeug. Die Goldcaps halten die Steuerung zunächst; nach
    wenigen Sekunden `SUPPLY` und S1 -> S9 (rote LED), kein Verriegeln, keine RCM- oder
    CP-Fehler; nach einigen Minuten erlischt die LED. Nach dem Wiedereinschalten S0 -> S1, als
@@ -273,4 +273,15 @@ einem Bootloader, der die Anwendung ab `0x08040000` erwartet.
      (528 = 160, Coil 400 an).
    - Verbindungen: zwei gleichzeitig bedient, die dritte sofort geschlossen.
    - Nicht geprüft: Wirkung des Sollstroms auf die PWM (kein Fahrzeug), Verriegeln über Coil 465,
-     Schreiben der Netzwerkregister, evcc mit der Vorlage `wallbe`.
+     Schreiben der Netzwerkregister.
+5. **evcc über Modbus TCP und Netzausfall beim Laden (2026-12-16)**, mit Prüfstecker, ohne
+   Schütz (Schützüberwachung aus), D10 an, Drehschalter 16 A; evcc (aktuelle Version mit
+   Sponsoring) über die Oberfläche eingerichtet, Vorlage Wallbe Eco 2.0 (`wallbe`, intern
+   `phoenix-ev-eth`), Modbus TCP Port 502:
+   - evcc startet und stoppt das Laden (Coil 400), Strom 6 A -> 528 = 60; Zustand B/C in evcc
+     wie am Prüfstecker.
+   - Netzausfall in C (6 A): Ereignisprotokoll im selben Sekundenschritt `DIODE`, „Schütz aus“,
+     S6 -> S9, `SUPPLY`; Modbus zeigte Status F und 107 Bit 12 (DIODE; für `SUPPLY` gibt es kein
+     Bit). Die negative CP-Halbwelle bricht also zuerst zusammen, das Laden endet sofort.
+     Nach dem Wiedereinschalten „Start: Netzausfall“, Entriegeln beim Start, mit gestecktem
+     Prüfstecker neuer Vorgang (S1 -> S2 -> S3; ohne D4 nur logisch verriegelt, SOLL-LOCK-01).
