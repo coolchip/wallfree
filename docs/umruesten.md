@@ -200,6 +200,7 @@ Am Ende gibt das Skript die Systeminformation der neuen Firmware aus (Version, B
 | „Wallfree laeuft wieder …“ oder die Systeminformation | Update gelungen |
 | „Keine Wallfree-Antwort …“ | Es läuft eine andere Firmware (etwa die des Herstellers) oder das Update ist gescheitert; unter 192.168.0.8 nachsehen |
 | „Abbild zu gross …“ | keine Firmwaredatei für diese Steuerung (höchstens 320 KB) |
+| „Abbild fuer stm32f437, die Steuerung hat stm32f207 …“ (oder umgekehrt) | Datei für die andere Ausführung der Steuerung; die passende Datei nehmen (`wallfree-f437-…` für den STM32F437). Geprüft wird nur beim normalen Update mit Anmeldung, nicht mit `--upload-only` |
 
 Die Datei des Herstellers lässt sich ebenso hochladen (`--upload-only`); das Skript meldet dann
 „Keine Wallfree-Antwort“, weil danach die Originalfirmware läuft.

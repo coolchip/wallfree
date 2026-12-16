@@ -44,6 +44,8 @@ case $TAG in
 *) echo "Kennung im Abbild ($TAG) passt nicht zu VERSION $VERSION"; exit 1 ;;
 esac
 BUILD=${TAG#*+}
+SOCTAG=$(grep -a -o 'WALLFREE-SOC:[0-9a-z]*' "$OUT/zephyr/zephyr.bin" | head -1 | cut -d: -f2)
+[ "$SOCTAG" = "${SOC%xx}" ] || { echo "Ausfuehrung im Abbild ($SOCTAG) passt nicht zu $SOC"; exit 1; }
 if [ "$TAGGED" = "$(git -C "$REPO" rev-parse HEAD)" ] && [ "${BUILD%-dirty}" = "$BUILD" ]; then
 	DST=$REPO/build/$NAME-$VERSION.bin
 else

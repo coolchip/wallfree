@@ -9,6 +9,20 @@ import { html, render, useState, useEffect, useRef } from './vendor.js';
 // Updates stellt die Seite deshalb keine Anfragen ausser denen des Update-Ablaufs.
 let quiet = false;
 
+// Anmeldung verloren (falsche, fehlende Zugangsdaten oder Sperre): Fuer Abfragen der Seite
+// schickt die Steuerung keine Anmeldeaufforderung (sonst oeffnete der Browser seinen Dialog
+// bei jeder Hintergrundabfrage erneut). Die Seite stellt alle Abfragen ein und bietet
+// "Neu anmelden" an; das Neuladen fragt einmal nach.
+let authLost = null;
+let onAuthLost = () => {};
+function loseAuth(r) {
+	if (authLost) return;
+	const s = parseInt(r.headers.get('Retry-After') || '0', 10);
+	authLost = { status: r.status, until: Date.now() + (r.status === 429 ? s * 1000 : 0) };
+	onAuthLost(authLost);
+}
+const authCheck = (r) => { if (r.status === 401 || r.status === 429) loseAuth(r); };
+
 // Anfragen nacheinander: Die Steuerung hat nur 4 HTTP-Verbindungsplaetze, und jede Verbindung
 // haelt ihren nach der letzten Anfrage noch 5 s. Parallele Abfragen der Karten oeffnete der
 // Browser auf mehreren Verbindungen; so braucht ein Tab einen Platz (dazu den WebSocket).
@@ -21,7 +35,9 @@ function api(path, opts) {
 
 async function request(path, opts) {
 	if (quiet) throw new Error('Update läuft');
+	if (authLost) throw new Error('Anmeldung erforderlich');
 	const r = await fetch(path, Object.assign({ cache: 'no-store', signal: AbortSignal.timeout(10000) }, opts));
+	authCheck(r);
 	let j = null;
 	try { j = await r.json(); } catch (e) { /* leer */ }
 	if (!r.ok) {
@@ -39,8 +55,10 @@ const post = (path, body) => api(path, {
 const shell = (line) => {
 	const run = queue.then(async () => {
 		if (quiet) throw new Error('Update läuft');
+		if (authLost) throw new Error('Anmeldung erforderlich');
 		const r = await fetch('/system/shell', { method: 'POST', body: line, cache: 'no-store',
 			signal: AbortSignal.timeout(20000) });
+		authCheck(r);
 		const t = await r.text();
 		if (!r.ok) throw new Error(r.status === 413 ? 'Kommandozeile zu lang' : t || r.status + ' ' + r.statusText);
 		return t;
@@ -220,7 +238,7 @@ function useLive() {
 			if (!got || Date.now() - opened < 3000) { startPoll(); later(30000); } else later(3000);
 		};
 		const connect = () => {
-			if (ws || document.hidden) return;
+			if (ws || document.hidden || authLost) return;
 			if (quiet) { later(3000); return; }
 			const opened = Date.now();
 			let got = false;
@@ -803,6 +821,9 @@ const dur = (ms) => {
 // Datei als Formular an /upload.cgi an und startet danach die neue Firmware.
 const IMAGE_MAX = 0x50000; // Sektor 4..6 (320 KB), mehr loescht der Bootloader nicht
 const TAG = 'WALLFREE-IMAGE:';
+const SOC_TAG = 'WALLFREE-SOC:'; // Ausfuehrung (Prozessor), fehlt in Abbildern vor 0.3
+const SOC_NAME = { stm32f207: 'STM32F207', stm32f437: 'STM32F437' };
+const socName = (s) => SOC_NAME[s] || s;
 const TRAILER_MAGIC = 0x474D4957; // Anhang des Builds (SOLL-BOOT-35, scripts/image-trailer.py)
 
 // CRC32 (IEEE) wie zlib und die Firmware
@@ -831,28 +852,40 @@ function fwName(tag) {
 	return i < 0 ? 'Wallfree (Build ' + tag + ')' : 'Wallfree ' + tag.slice(0, i) + ' (Build ' + tag.slice(i + 1) + ')';
 }
 
-// Vorpruefung: was der Bootloader selbst nicht prueft. @return {version, crc} (fremd: beide
-// null) oder Fehlertext
-function checkImage(buf) {
+// Text hinter einer Kennung im Abbild (bis zum Nullbyte) oder null
+function findTag(b, tag) {
+	const t = new TextEncoder().encode(tag);
+	outer: for (let i = 0; i + t.length < b.length; i++) {
+		for (let k = 0; k < t.length; k++) if (b[i + k] !== t[k]) continue outer;
+		let j = i + t.length, v = '';
+		while (j < b.length && b[j] && v.length < 40) v += String.fromCharCode(b[j++]);
+		return v;
+	}
+	return null;
+}
+
+// Vorpruefung: was der Bootloader selbst nicht prueft. soc: Ausfuehrung der laufenden Steuerung
+// (/system/info). @return {version, soc, crc} (fremd: alle null) oder Fehlertext
+function checkImage(buf, soc) {
 	if (buf.byteLength < 8) return 'Datei zu klein';
 	if (buf.byteLength > IMAGE_MAX) return 'Datei zu groß (höchstens 320 KB)';
 	const dv = new DataView(buf), sp = dv.getUint32(0, true), rv = dv.getUint32(4, true);
 	if ((sp & 0x2FF00000) !== 0x20000000 || !(rv & 1) || rv < 0x08010000 || rv >= 0x08070000) {
 		return 'Kein Firmware-Abbild für die Adresse 0x08010000';
 	}
-	const b = new Uint8Array(buf), t = new TextEncoder().encode(TAG);
-	let version = null;
-	outer: for (let i = 0; i + t.length < b.length; i++) {
-		for (let k = 0; k < t.length; k++) if (b[i + k] !== t[k]) continue outer;
-		let j = i + t.length;
-		version = '';
-		while (j < b.length && b[j] && version.length < 40) version += String.fromCharCode(b[j++]);
-		break;
+	const b = new Uint8Array(buf);
+	const version = findTag(b, TAG), isoc = version !== null ? findTag(b, SOC_TAG) : null;
+	// Ausfuehrung: ein Abbild fuer den anderen Prozessor startet nicht oder falsch; Abbilder
+	// ohne Kennung gab es nur fuer den STM32F207
+	if (version !== null && soc && (isoc || 'stm32f207') !== soc) {
+		return isoc ? 'Abbild für ' + socName(isoc) + ', diese Steuerung hat einen ' + socName(soc) + '. Nicht verwendbar.'
+			: 'Älteres Wallfree-Abbild ohne Angabe des Prozessors (nur für STM32F207), diese Steuerung hat einen ' +
+				socName(soc) + '. Nicht verwendbar.';
 	}
 	const crc = trailer(buf);
 	if (crc === 'bad') return 'Datei beschädigt oder unvollständig (Prüfsumme falsch)';
 	if (version !== null && crc === null) return 'Wallfree-Abbild ohne Prüfsumme (zu alt), nicht verwendbar';
-	return { version, crc };
+	return { version, soc: isoc, crc };
 }
 
 // Wer antwortet unter der eigenen Adresse? 'wallfree', 'bootloader' oder 'weg'
@@ -946,7 +979,9 @@ function Update({ onBusy }) {
 		setMsg(null);
 		if (!f) { setFile(null); return; }
 		const buf = await f.arrayBuffer();
-		setFile({ name: f.name, buf, check: checkImage(buf) });
+		let soc = null;
+		try { soc = (await api('/system/info')).soc || null; } catch (e) { /* ohne Angabe: nur die uebrigen Pruefungen */ }
+		setFile({ name: f.name, buf, check: checkImage(buf, soc) });
 	};
 	const run = async () => {
 		const c = file.check, ver = c.version;
@@ -1014,7 +1049,7 @@ function Update({ onBusy }) {
 	return html`<${Card} title="Firmware-Update">
 		<div class="row"><input type="file" accept=".bin" disabled=${busy} onChange=${pick} /></div>
 		${c && html`<p class=${typeof c === 'string' ? 'bad msg' : c.version ? 'msg' : 'warn msg'}>
-			${typeof c === 'string' ? c : c.version ? fwName(c.version) + ', ' +
+			${typeof c === 'string' ? c : c.version ? fwName(c.version) + ', ' + (c.soc ? socName(c.soc) + ', ' : '') +
 			Math.round(file.buf.byteLength / 1024) + ' KB, Prüfsumme ' + c.crc : 'Kein Wallfree-Abbild (z. B. Originalfirmware)'}</p>`}
 		${busy && html`<div class="progress">
 			<p><strong>Update läuft – bitte warten.</strong> Das dauert meist weniger als eine Minute
@@ -1062,7 +1097,7 @@ function SystemPage({ onBusy, expert, setExpert }) {
 	return html`<${Card} title="System">
 		${si && html`<table>
 			<tr><td>Firmware</td><td class="num">Wallfree ${si.firmware}<br />
-				<small class="muted">Build ${si.build}</small></td></tr>
+				<small class="muted">Build ${si.build}${si.soc ? ', ' + socName(si.soc) : ''}</small></td></tr>
 			<tr><td>Laufzeit</td><td class="num">${dur(si.uptime_ms)}</td></tr>
 			<tr><td>Letzter Reset</td><td class="num wrap">${resetText(si.reset_reason, si.reset_detail)}</td></tr>
 			${si.mac && html`<tr><td>MAC-Adresse</td><td class="num">${si.mac}</td></tr>`}
@@ -1845,10 +1880,31 @@ function Main() {
 		</main>`;
 }
 
+// Hinweis statt Browserdialog, wenn die Anmeldung nicht mehr gilt (z. B. nach einem Update
+// mit Werkseinstellungen, Werksreset oder geaenderten Zugangsdaten in einem anderen Tab)
+function AuthLost({ lost }) {
+	const [now, setNow] = useState(Date.now());
+	const wait = Math.ceil((lost.until - now) / 1000);
+	useEffect(() => {
+		if (wait <= 0) return undefined;
+		const t = setTimeout(() => setNow(Date.now()), 1000);
+		return () => clearTimeout(t);
+	}, [now]);
+	return html`<header><div class="hbar"><${Logo} /></div></header><main><section class="card">
+		<h2>Bitte neu anmelden</h2>
+		${lost.status === 429
+			? html`<p>Zu viele Fehlversuche von diesem Gerät. Die Steuerung nimmt die Anmeldung ${wait > 0 ? `in ${wait} s` : 'jetzt'} wieder an.</p>`
+			: html`<p>Die Anmeldung ist abgelaufen, zum Beispiel nach einem Neustart, einem Firmware-Update oder einem Werksreset.</p>`}
+		<p><button class="primary" disabled=${wait > 0} onClick=${() => location.reload()}>Neu anmelden</button></p>
+	</section></main>`;
+}
+
 function App() {
 	const [cred, setCred] = useState(null);
 	const [err, setErr] = useState(null);
-	useEffect(() => { api('/credentials').then(setCred).catch((e) => setErr(e.message)); }, []);
+	const [lost, setLost] = useState(authLost);
+	useEffect(() => { onAuthLost = (l) => setLost(l); api('/credentials').then(setCred).catch((e) => setErr(e.message)); }, []);
+	if (lost) return html`<${AuthLost} lost=${lost} />`;
 	if (err) return html`<p class="pad bad">Keine Verbindung: ${err}</p>`;
 	if (!cred) return html`<p class="pad muted">Lade …</p>`;
 	if (cred.must_change) {

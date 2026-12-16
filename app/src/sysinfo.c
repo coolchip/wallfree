@@ -22,6 +22,16 @@ LOG_MODULE_REGISTER(sysinfo, LOG_LEVEL_INF);
 #define IMAGE_TAG "WALLFREE-IMAGE:"
 static const char image_tag[] = IMAGE_TAG WALLFREE_VERSION "+" WALLFREE_BUILD;
 
+/* Ausfuehrung im Abbild "WALLFREE-SOC:<Prozessor>": Weboberflaeche und update.sh lehnen ein
+ * Abbild fuer den anderen Prozessor ab (STM32F207 bzw. STM32F437, gleiche Platine). Die
+ * Simulation bildet die Ausfuehrung mit STM32F207 nach. */
+#define SOC_TAG "WALLFREE-SOC:"
+#if defined(CONFIG_SOC_STM32F437XX)
+static const char soc_tag[] = SOC_TAG "stm32f437";
+#else
+static const char soc_tag[] = SOC_TAG "stm32f207";
+#endif
+
 static enum wf_reset reason;
 static enum wf_reset_detail detail; /* SOLL-RT-14: welche Ueberwachung bzw. Ausnahme */
 static unsigned int detail_extra;   /* Ausnahmegrund bei WF_RSTD_FAULT */
@@ -101,6 +111,8 @@ void sysinfo_json(struct wf_jbuf *b)
 	wf_jb_str(b, WALLFREE_VERSION);
 	wf_jb_key(b, "build", false);
 	wf_jb_str(b, WALLFREE_BUILD);
+	wf_jb_key(b, "soc", false);
+	wf_jb_str(b, soc_tag + sizeof(SOC_TAG) - 1);
 	wf_jb_key(b, "reset_reason", false);
 	wf_jb_str(b, wf_reset_name(reason));
 	wf_jb_key(b, "reset_detail", false);

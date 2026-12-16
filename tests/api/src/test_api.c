@@ -201,6 +201,20 @@ ZTEST(api_digest, test_challenge_buffer)
 	zassert_equal(wf_digest_challenge(&cfg, 1, false, small, sizeof(small)), -1);
 }
 
+/* Hintergrundabfragen einer Seite ohne Challenge, sonst Anmeldedialog in Schleife */
+ZTEST(api_digest, test_want_challenge)
+{
+	zassert_true(wf_digest_want_challenge(WF_AUTH_MISSING, NULL));
+	zassert_true(wf_digest_want_challenge(WF_AUTH_BAD, NULL));
+	zassert_true(wf_digest_want_challenge(WF_AUTH_MISSING, "navigate"));
+	zassert_true(wf_digest_want_challenge(WF_AUTH_BAD, "navigate"));
+	zassert_false(wf_digest_want_challenge(WF_AUTH_MISSING, "cors"));
+	zassert_false(wf_digest_want_challenge(WF_AUTH_BAD, "same-origin"));
+	zassert_false(wf_digest_want_challenge(WF_AUTH_BAD, "websocket"));
+	zassert_true(wf_digest_want_challenge(WF_AUTH_STALE, "same-origin"));
+	zassert_true(wf_digest_want_challenge(WF_AUTH_STALE, NULL));
+}
+
 /* ------------------------------------------------ JSON */
 
 static char seen[8][32];

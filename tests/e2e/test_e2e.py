@@ -92,6 +92,18 @@ class T1Api(SimCase):
         self.assertIn('realm="wallfree"', ch)
         self.assertIn('qop="auth"', ch)
 
+    def test_01b_seitenabfrage_ohne_challenge(self):
+        # Abfragen einer geladenen Seite: 401 ohne Challenge, sonst Browserdialog in Schleife
+        import http.client
+        for mode, want in (("cors", False), ("same-origin", False), ("navigate", True), (None, True)):
+            c = http.client.HTTPConnection("127.0.0.1", self.sim.http_port, timeout=5)
+            c.request("GET", "/evse/state", headers={"Sec-Fetch-Mode": mode} if mode else {})
+            r = c.getresponse()
+            r.read()
+            c.close()
+            self.assertEqual(r.status, 401, mode)
+            self.assertEqual(r.getheader("WWW-Authenticate") is not None, want, mode)
+
     def test_02_werkszugang_nur_credentials(self):
         auth = Digest(*FACTORY)
         self.assertEqual(self.sim.request("GET", "/evse/state", auth=auth).status, 403)
@@ -131,6 +143,7 @@ class T1Api(SimCase):
         with open(os.path.join(REPO, "VERSION")) as f:
             self.assertEqual(info["firmware"], f.readline().strip())
         self.assertRegex(info["build"], r"^[0-9a-f]{7,}(-dirty)?$")
+        self.assertEqual(info["soc"], "stm32f207")  # Simulation bildet den F207 nach
         self.assertEqual(info["mcu_temp_dc"], 350)  # SOLL-API-35, feste Werte der Simulation
         self.assertEqual(info["adc_vref_mv"], 2495)
         cfg = self.sim.get_json("/system/config", self.auth)
@@ -1003,9 +1016,11 @@ class T6Update(SimCase):
         cls.sim.stop()
         cls.sim.start()
 
-    def image(self, sp=0x20020000, size=100000):
+    def image(self, sp=0x20020000, size=100000, soc=None):
         """Testabbild mit Anhang wie scripts/image-trailer.py (SOLL-BOOT-35)"""
         body = bytes((i * 7 + 3) & 0xFF for i in range(size)) + b"WALLFREE-IMAGE:test\0"
+        if soc:
+            body += b"WALLFREE-SOC:" + soc.encode() + b"\0\0\0"
         data = struct.pack("<II", sp, 0x08010201) + body
         return data + struct.pack("<IIII", 0x474D4957, len(data), zlib.crc32(data),
                                   ~0x474D4957 & 0xFFFFFFFF)
@@ -1042,6 +1057,16 @@ class T6Update(SimCase):
         self.assertEqual(len(self.update_events()), 1)
         self.assertTrue(self.update_events()[0]["ok"])
         self.assertIn("bootloader-sim: 100044 Byte empfangen, gueltig", self.sim.log_text())
+
+    def test_01b_falsche_ausfuehrung(self):
+        # Abbild fuer den STM32F437 auf der Ausfuehrung mit STM32F207: update.sh lehnt vor der
+        # Uebergabe ab, die Steuerung bleibt in Wallfree
+        boots = self.sim.boots()
+        r = self.update(self.image(soc="stm32f437"), "-u", f"{USER}:{PASSWORD}")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("stm32f437", r.stderr)
+        self.assertEqual(self.sim.boots(), boots)
+        self.assertEqual(self.sim.get_json("/system/info", self.auth)["soc"], "stm32f207")
 
     def test_02_shell_und_ungueltiges_abbild(self):
         boots = self.sim.boots()

@@ -59,6 +59,7 @@ LOG_MODULE_REGISTER(http_api, LOG_LEVEL_INF);
 #define WS_BEAT_MS     2000  /* evse/state auch ohne Aenderung: Lebenszeichen fuer Clients */
 
 HTTP_SERVER_REGISTER_HEADER_CAPTURE(capture_auth, "Authorization");
+HTTP_SERVER_REGISTER_HEADER_CAPTURE(capture_fetch_mode, "Sec-Fetch-Mode");
 
 static char out[OUT_MAX];          /* Antwortpuffer (nur Server-Thread) */
 static char challenge[160];
@@ -202,8 +203,10 @@ static bool gate(struct http_client_ctx *client, struct res *r,
 			respond_error(rsp, HTTP_500_INTERNAL_SERVER_ERROR, "Challenge");
 			return false;
 		}
-		rsp->headers = &hdr_auth;
-		rsp->header_count = 1;
+		if (wf_digest_want_challenge(a, find_header(req, "Sec-Fetch-Mode"))) {
+			rsp->headers = &hdr_auth;
+			rsp->header_count = 1;
+		}
 		respond_error(rsp, HTTP_401_UNAUTHORIZED, "Anmeldung erforderlich");
 		return false;
 	}

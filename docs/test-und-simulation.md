@@ -140,7 +140,7 @@ Ersatz-Bootloader (`sim-run.sh` setzt `WALLFREE_SIM_BOOTLOADER`; mit
 `WALLFREE_SIM_BOOTLOADER_RATE=5000` dauert der Upload etwa 12 s, dann fällt jede Abfrage der
 Seite in den Upload und bräche ihn ab): erzeugt Testabbilder mit der Kennung der laufenden
 Version und Anhang, prüft die Vorprüfung (ungültige Datei abgelehnt, Wallfree mit
-Version erkannt), die Rückfrage, während des Ablaufs Kopf "Update läuft" ohne Ausgrauen, den
+Version und Prozessor erkannt, Abbild für den STM32F437 abgelehnt), die Rückfrage, während des Ablaufs Kopf "Update läuft" ohne Ausgrauen, den
 Ablauf bis "Update erfolgreich" und nach dem Neuladen
 "Letztes Update: erfolgreich". Mit fünftem Argument `stoerer` fragt der Lauf während des ersten
 Uploads selbst ab; die Seite muss den Abbruch erkennen und mit "Versuch 2 von 3" neu hochladen;

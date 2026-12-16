@@ -75,6 +75,16 @@ int wf_digest_challenge(const struct wf_digest_cfg *cfg, uint32_t t, bool stale,
 enum wf_auth wf_digest_check(const struct wf_digest_cfg *cfg, const char *hdr, const char *method,
 			     const char *uri);
 
+/**
+ * Challenge mitsenden? Abfragen einer geladenen Seite (Sec-Fetch-Mode nicht "navigate")
+ * erhalten bei fehlender oder falscher Anmeldung keine: Sonst oeffnet der Browser fuer
+ * jede Hintergrundabfrage seinen Anmeldedialog, wieder und wieder (die Seite zeigt
+ * stattdessen einen eigenen Hinweis). Veraltete Nonce: immer, der Browser meldet sich
+ * dann ohne Dialog neu an. Ohne die Kopfzeile (evcc, curl, aeltere Browser): immer.
+ * @param fetch_mode Wert von Sec-Fetch-Mode oder NULL
+ */
+bool wf_digest_want_challenge(enum wf_auth a, const char *fetch_mode);
+
 #ifdef __cplusplus
 }
 #endif

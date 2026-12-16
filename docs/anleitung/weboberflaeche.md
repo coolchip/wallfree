@@ -84,6 +84,12 @@ Steuerung dieses Gerät für 10 Sekunden, bei weiteren Fehlversuchen jeweils dop
 bis höchstens 5 Minuten. Während der Sperre wird auch das richtige Passwort abgewiesen
 (Meldung „zu viele Fehlversuche“). Andere Geräte sind nicht betroffen.
 
+**Bitte neu anmelden:** Ist die Anmeldung einer offenen Seite abgelaufen, zum Beispiel nach
+einem Neustart, einem Firmware-Update oder einem Werksreset, zeigt die Seite den Hinweis
+„Bitte neu anmelden“ und fragt nicht von selbst nach. **Neu anmelden** lädt sie neu, und der
+Browser fragt einmal nach den Zugangsdaten. Während einer Sperre nach
+Fehlversuchen zeigt der Hinweis die verbleibende Zeit.
+
 ### 3.1 Einrichtungsassistent
 
 Nach dem Festlegen der Zugangsdaten öffnet die Oberfläche den **Einrichtungsassistenten**. Er
@@ -560,7 +566,7 @@ Sie es deshalb nur in einem vertrauenswürdigen Netz.
 
 | Anzeige | Bedeutung |
 | --- | --- |
-| Firmware | Version der Firmware (z. B. „Wallfree 0.1“), darunter klein der Build (Stand des Quelltexts, für Fehlermeldungen) |
+| Firmware | Version der Firmware (z. B. „Wallfree 0.1“), darunter klein der Build (Stand des Quelltexts, für Fehlermeldungen) und der Prozessor der Steuerung (STM32F207 oder STM32F437) |
 | Laufzeit | Zeit seit dem letzten Start |
 | Letzter Reset | Grund des letzten Starts: Einschalten, Neustart auf Anforderung (Oberfläche oder Konsole), Firmware-Update, Werksreset, Reset-Taster, Netzausfall, Spannungseinbruch, Watchdog, Überwachung bzw. Schnittstelle hing (die Überwachung hat neu gestartet; in Klammern, welche: z. B. „Ladelogik reagierte nicht“), Programmfehler (mit Programmstelle im Protokoll) |
 | MAC-Adresse | Hardware-Adresse der Netzwerkschnittstelle (vom Hersteller vergeben, wie in der Originalfirmware); unter ihr kennt der Router die Wallbox, z. B. für eine feste IP-Adresse |
@@ -603,8 +609,9 @@ wiederholen. Kommandos wirken sofort und ohne Rückfrage, wie Änderungen in den
    Browser-Tabs mit der Wallbox schließen. Jede andere Anfrage während des Hochladens bricht das
    Update ab; die Steuerung bleibt dann ohne Firmware im Update-Betrieb (siehe unten).
 2. Unter **Firmware-Update** die Firmware-Datei (`.bin`) auswählen. Die Seite prüft sie sofort
-   und zeigt bei einer Wallfree-Datei Version und Prüfsumme. Eine ungeeignete oder beschädigte
-   Datei wird abgelehnt.
+   und zeigt bei einer Wallfree-Datei Version, Prozessor und Prüfsumme. Eine ungeeignete oder
+   beschädigte Datei wird abgelehnt, ebenso eine Wallfree-Datei für den anderen Prozessor der
+   Steuerung (STM32F207 bzw. STM32F437).
 3. **Update starten** und die Rückfrage bestätigen. Ein laufender Ladevorgang wird geordnet
    beendet.
 4. Die Seite zeigt „Update läuft – bitte warten“ mit der verstrichenen Zeit und den Stufen

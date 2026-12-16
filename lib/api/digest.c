@@ -229,3 +229,11 @@ enum wf_auth wf_digest_check(const struct wf_digest_cfg *cfg, const char *hdr, c
 	nonce_mac(cfg, p.nonce, mac);
 	return strcmp(mac, p.nonce + 8) == 0 ? WF_AUTH_OK : WF_AUTH_STALE;
 }
+
+bool wf_digest_want_challenge(enum wf_auth a, const char *fetch_mode)
+{
+	if (a == WF_AUTH_STALE || fetch_mode == NULL) {
+		return true;
+	}
+	return strcmp(fetch_mode, "navigate") == 0;
+}

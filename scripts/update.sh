@@ -27,6 +27,19 @@ image=$2
 size=$(wc -c < "$image")
 [ "$size" -le 327680 ] || { echo "Abbild zu gross ($size Byte, hoechstens 320 KB)" >&2; exit 2; }
 [ $only -eq 1 ] || [ -n "$creds" ] || { echo "Zugangsdaten fehlen (-u)" >&2; exit 2; }
+# Ausfuehrung (Prozessor): Abbild und laufende Steuerung muessen passen. Abbilder ohne Kennung
+# gab es nur fuer den STM32F207; fremde Abbilder (ohne WALLFREE-IMAGE) prueft das Skript nicht.
+if grep -a -q 'WALLFREE-IMAGE:' "$image"; then
+	isoc=$(grep -a -o 'WALLFREE-SOC:[0-9a-z]*' "$image" | head -n 1 | cut -d: -f2)
+	if [ -n "$creds" ]; then
+		dsoc=$(curl -s --max-time 5 --digest -u "$creds" "http://$host/system/info" 2>/dev/null |
+			sed -n 's/.*"soc":"\([0-9a-z]*\)".*/\1/p')
+		if [ -n "$dsoc" ] && [ "${isoc:-stm32f207}" != "$dsoc" ]; then
+			echo "Abbild fuer ${isoc:-stm32f207 (ohne Kennung)}, die Steuerung hat $dsoc: nicht verwendbar" >&2
+			exit 2
+		fi
+	fi
+fi
 
 # Antwort auf GET /system/info ohne Anmeldung: "wallfree" (JSON, auch 401), "bootloader" (HTML)
 # oder "weg"

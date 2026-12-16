@@ -4,7 +4,7 @@
 // headless Chrome ueber das DevTools-Protokoll wie scripts/web-browser-check.mjs.
 // Zugangsdaten muessen bereits geaendert sein.
 //   node scripts/web-update-check.mjs <http-port> <user> <passwort> <ausgabeverzeichnis>
-// Prueft: Vorpruefung (Wallfree-Abbild mit Version, ungueltige Datei), Ablauf bis
+// Prueft: Vorpruefung (Wallfree-Abbild mit Version, ungueltige Datei, falscher Prozessor), Ablauf bis
 // "Update erfolgreich" (Pruefsumme verglichen, SOLL-BOOT-35). Mit langsamem Ersatz-Bootloader
 // (WALLFREE_SIM_BOOTLOADER_RATE=5000) prueft der Lauf auch, dass die Seite waehrend des Uploads
 // nichts anderes abfragt (das braeche ihn ab). Mit fuenftem Argument "stoerer" schickt der Lauf
@@ -61,8 +61,8 @@ const click = (label) => evalJs(`(() => { const b = [...document.querySelectorAl
 
 // Testabbild: gueltiger Start, Kennung mit der laufenden Version, Anhang mit Laenge und CRC32
 // wie scripts/image-trailer.py (SOLL-BOOT-35); die Simulation meldet danach die CRC der Datei
-function image(version, sp = 0x20020000) {
-	const tag = Buffer.from('WALLFREE-IMAGE:' + version + '\0');
+function image(version, sp = 0x20020000, soc = 'stm32f207') {
+	const tag = Buffer.from('WALLFREE-IMAGE:' + version + '\0' + (soc ? 'WALLFREE-SOC:' + soc + '\0' : ''));
 	const n = (60000 + tag.length + 3) & ~3;
 	const b = Buffer.alloc(n + 16);
 	for (let i = 8; i < 60000; i++) b[i] = (i * 13) & 0xff;
@@ -73,7 +73,7 @@ function image(version, sp = 0x20020000) {
 	b.writeUInt32LE(n, n + 4);
 	b.writeUInt32LE(crc32(b.subarray(0, n)) >>> 0, n + 8);
 	b.writeUInt32LE(~0x474D4957 >>> 0, n + 12);
-	const f = `${outdir}/test-${sp.toString(16)}.bin`;
+	const f = `${outdir}/test-${sp.toString(16)}-${soc}.bin`;
 	writeFileSync(f, b);
 	return f;
 }
@@ -96,6 +96,8 @@ const version = await evalJs("fetch('/system/info').then((r) => r.json()).then((
 out.version = version;
 await choose(image(version, 0xffffffff));
 out.bad = await text();
+await choose(image(version, 0x20020000, 'stm32f437'));
+out.wrongSoc = await text();
 await choose(image(version));
 out.good = await text();
 await shot('1-update-auswahl');
@@ -130,7 +132,8 @@ chrome.kill();
 
 const checks = [
 	['Vorpruefung lehnt ungueltige Datei ab', out.bad.includes('Kein Firmware-Abbild')],
-	['Vorpruefung erkennt Wallfree mit Version', out.good.includes('Wallfree ' + version.replace('+', ' (Build ') + ')')],
+	['Vorpruefung erkennt Wallfree mit Version', out.good.includes('Wallfree ' + version.replace('+', ' (Build ') + '), STM32F207')],
+	['Vorpruefung lehnt Abbild fuer den anderen Prozessor ab', out.wrongSoc.includes('Abbild für STM32F437, diese Steuerung hat einen STM32F207')],
 	['Rueckfrage nennt die Version', dialogs.length === 1 && dialogs[0].includes(version.split('+')[0])],
 	['Ablauf bis Erfolg', out.done.includes('Update erfolgreich')],
 	['waehrend des Updates: Hinweisleiste "Update laeuft", nie ausgegraut',
