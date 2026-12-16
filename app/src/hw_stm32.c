@@ -19,6 +19,7 @@
 #include <zephyr/irq.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/platform/hooks.h>
 #include <wallfree/api/ntp.h>
 #include <wallfree/nvm/nvm.h>
 #include <stm32_ll_adc.h>
@@ -92,6 +93,17 @@ static int hw_early_pins(void)
 }
 
 SYS_INIT(hw_early_pins, PRE_KERNEL_1, 0);
+
+/* Laeuft in z_arm_reset vor dem Nullen von .bss und dem Kopieren von .data: nur Register,
+ * keine Variablen. Der Bootloader springt mit laufendem SysTick in die Anwendung (er bedient
+ * damit IWDG und LED) und hoher Prioritaet, die BASEPRI nicht sperrt; INIT_ARCH_HW_AT_BOOT
+ * setzt nur den NVIC zurueck. Ein Tick waehrend des Nullens rief ueber halb geloeschte
+ * Zeitgeberlisten Adresse 0 auf (Startschleife vor main, zweites Geraet 2026-12-17). */
+void soc_reset_hook(void)
+{
+	SysTick->CTRL = 0;
+	SCB->ICSR = SCB_ICSR_PENDSTCLR_Msk;
+}
 
 /* ------------------------------------------------ MCO1 und PHY-Reset */
 
