@@ -198,8 +198,9 @@ cd ~/zephyrproject && . .venv/bin/activate && cd zephyr
 west build -p always -b ev_cc_ac1/stm32f207xx /pfad/zu/wallfree/app -d /pfad/zu/wallfree/build/ev_cc_ac1
 ```
 
-Einfacher: `scripts/build-image.sh` baut und legt das Abbild als `build/wallfree-<version>.bin`
-ab (Version aus der Datei `VERSION`, bei Zwischenständen mit Commit im Namen).
+Einfacher: `scripts/build-image.sh` baut und legt das Abbild als `build/wallfree-f207-<version>.bin`
+ab (Version aus der Datei `VERSION`, bei Zwischenständen mit Commit im Namen; bis Version 0.2
+ohne den Zusatz `f207`).
 
 Es gibt die Steuerung auch selten mit einem STM32F437 statt des STM32F207 (gleiche Pinbelegung,
 anderer Bootloader des Herstellers). Dafür ist das Ziel `ev_cc_ac1/stm32f437xx` gedacht

@@ -2,15 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # Veroeffentlichungspaket zusammenstellen:
 #   scripts/release-package.sh [abbild.bin]
-# Ohne Angabe build/wallfree-<VERSION>.bin (veroeffentlichter Stand aus build-image.sh, Tag
-# v<VERSION>). Legt build/wallfree-<name>.zip an mit Abbild, README.txt (Version, Build,
+# Ohne Angabe build/wallfree-f207-<VERSION>.bin (veroeffentlichter Stand aus build-image.sh, Tag
+# v<VERSION>); fuer den STM32F437 build/wallfree-f437-<VERSION>.bin angeben. Legt build/wallfree-<name>.zip an mit Abbild, README.txt (Version, Build,
 # Pruefsummen, Hinweise), LICENSE (Apache-2.0), lizenzen.txt (wie /lizenzen.txt der Steuerung),
 # COPYING.picolibc aus dem Zephyr SDK und SHA256SUMS. Das Abbild wird vorher geprueft (Anhang
 # mit CRC32, Kennung WALLFREE-IMAGE).
 set -e
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 VERSION=$(head -n 1 "$REPO/VERSION")
-IMG=${1:-$REPO/build/wallfree-$VERSION.bin}
+IMG=${1:-$REPO/build/wallfree-f207-$VERSION.bin}
 if [ ! -f "$IMG" ]; then
 	echo "Abbild fehlt: $IMG (erst scripts/build-image.sh auf dem Tag v$VERSION)"
 	exit 1
@@ -19,6 +19,8 @@ NAME=$(basename "$IMG" .bin)
 CHECK=$(python3 -I "$REPO/scripts/image-trailer.py" --check "$IMG")
 TAG=$(grep -a -o 'WALLFREE-IMAGE:[0-9A-Za-z.+-]*' "$IMG" | head -1 | cut -d: -f2)
 [ -n "$TAG" ] || { echo "keine Kennung WALLFREE-IMAGE im Abbild"; exit 1; }
+SOCTAG=$(grep -a -o 'WALLFREE-SOC:[0-9a-z]*' "$IMG" | head -1 | cut -d: -f2)
+[ -n "$SOCTAG" ] || { echo "keine Kennung WALLFREE-SOC im Abbild"; exit 1; }
 case $TAG in
 *-dirty) echo "Abbild aus nicht committetem Stand ($TAG), wird nicht verpackt"; exit 1 ;;
 esac
@@ -42,6 +44,8 @@ Freie Ersatzfirmware für die Ladesteuerung Phoenix Contact EV-CC-AC1-M3-CBC-RCM
 (u. a. in der wallbe Eco 2.0). Lizenz: Apache-2.0 (LICENSE).
 
 Abbild:    $NAME.bin
+Für:       Steuerungen mit $(echo "$SOCTAG" | tr a-z A-Z) (steht auf dem Prozessor der Platine;
+           die Weboberfläche zeigt ihn unter System)
 Größe:     $SIZE Byte
 CRC32:     $CRC (zeigt die Weboberfläche bei der Vorprüfung des Updates und danach unter
            System)

@@ -3,15 +3,15 @@
 # Abbild fuer die Steuerung bauen und ablegen:
 #   scripts/build-image.sh [--keep N] [--f437]
 # Baut pristine fuer ev_cc_ac1/stm32f207xx (mit --f437 fuer ev_cc_ac1/stm32f437xx), prueft den Anhang mit der Pruefsumme, legt das Abbild ab und
-# loescht aeltere: Die N neuesten bleiben (Default 3), veroeffentlichte immer. Name: build/wallfree-<VERSION>.bin, wenn
+# loescht aeltere: Die N neuesten bleiben (Default 3), veroeffentlichte immer. Name: build/wallfree-f207-<VERSION>.bin, wenn
 # der Stand sauber ist und das Tag v<VERSION> auf ihn zeigt (Veroeffentlichung), sonst
-# build/wallfree-<VERSION>-<commit>[-dirty].bin; mit --f437 beginnt der Name mit wallfree-f437-. Jedes geloeschte laesst sich aus seinem Commit
+# build/wallfree-f207-<VERSION>-<commit>[-dirty].bin; mit --f437 beginnt der Name mit wallfree-f437-. Jedes geloeschte laesst sich aus seinem Commit
 # neu bauen (git worktree add ... <commit>; dann dieses Skript dort).
 set -e
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 KEEP=3
 SOC=stm32f207xx
-NAME=wallfree
+NAME=wallfree-f207
 OUT=$REPO/build/ev_cc_ac1
 while [ $# -gt 0 ]; do
 	case $1 in
@@ -56,7 +56,7 @@ python3 -I "$REPO/scripts/image-trailer.py" --check "$DST"
 grep -A2 "Memory region" "$OUT.log" | tail -2
 # Aufraeumen: Abbilder eines nicht committeten Stands (-dirty) ausser dem gerade gebauten
 # immer; von den committeten die KEEP neuesten behalten (nach Aenderungszeit);
-# veroeffentlichte (wallfree[-f437]-<Major>.<Minor>.bin) nie; jede Ausfuehrung fuer sich
+# veroeffentlichte (wallfree-f207|f437-<Major>.<Minor>.bin) nie; jede Ausfuehrung fuer sich
 for f in "$REPO"/build/"$NAME"-[0-9]*-dirty.bin; do
 	if [ -e "$f" ] && [ "$f" != "$DST" ]; then
 		rm -f "$f"

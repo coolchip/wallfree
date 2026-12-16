@@ -22,8 +22,11 @@ durchgeführt worden, ohne Fahrzeug und ohne Last. Was Wallfree anders macht, st
   (Abschnitt 4).
 
 Benötigt werden nur ein PC im selben Netz wie die Steuerung, ein Browser und die Wallfree-Datei
-`wallfree-<version>.bin` (aus einer Veröffentlichung oder selbst gebaut mit
-`scripts/build-image.sh`). Eine Veröffentlichung ist ein ZIP-Archiv mit der Datei, ihrer
+`wallfree-f207-<version>.bin` (aus einer Veröffentlichung oder selbst gebaut mit
+`scripts/build-image.sh`). Der Zusatz im Namen nennt den Prozessor der Steuerung: fast alle haben
+einen STM32F207, selten ist es ein STM32F437 (Datei `wallfree-f437-<version>.bin`). Dateien bis
+Version 0.2 heißen `wallfree-f207-<version>.bin` und sind für den STM32F207. Im Zweifel steht die
+Ausführung in `README.txt` der Veröffentlichung und im Abbild selbst (`WALLFREE-SOC:`). Eine Veröffentlichung ist ein ZIP-Archiv mit der Datei, ihrer
 Prüfsumme in `README.txt` und den Lizenztexten.
 
 ## 2 Wallfree aufspielen
@@ -37,7 +40,7 @@ einfache Webseite annimmt. Er bleibt beim Umrüsten unverändert und ist auch de
    Adresse; hat die Originalfirmware keine gültige Adresse übergeben, unter **192.168.0.8**
    (dann den PC vorübergehend auf eine Adresse im Netz 192.168.0.x stellen). Die Modul-LEDs
    blinken gemeinsam.
-3. Die Seite des Bootloaders im Browser öffnen (`http://<Adresse>/`), `wallfree-<version>.bin`
+3. Die Seite des Bootloaders im Browser öffnen (`http://<Adresse>/`), `wallfree-f207-<version>.bin`
    auswählen und hochladen. Nur dieser eine Browser-Tab, keine anderen Abfragen. Der Bootloader
    wartet bis zu 2 Minuten auf die Datei; die Übertragung selbst dauert wenige Sekunden.
 4. Nach der Bestätigung startet Wallfree, ab Werk mit einer Adresse per DHCP
@@ -131,12 +134,12 @@ warten; dann zuerst dort nachsehen.
 3. **Erreichbarkeit prüfen:** `http://192.168.0.8/` im Browser öffnen (nur ein Tab). Antwortet
    nichts, bis zu 2 Minuten warten und neu laden: Ohne Programm startet der Bootloader seinen
    Update-Betrieb regelmäßig neu.
-4. **Datei hochladen:** auf der Seite `wallfree-<version>.bin` (oder die Firmwaredatei des
+4. **Datei hochladen:** auf der Seite `wallfree-f207-<version>.bin` (oder die Firmwaredatei des
    Herstellers) auswählen und hochladen. Die Übertragung dauert wenige Sekunden; danach die
    Seite nicht neu laden und keine weitere Anfrage schicken. Alternativ mit dem Skript:
 
    ```bash
-   scripts/update.sh --upload-only 192.168.0.8 wallfree-<version>.bin
+   scripts/update.sh --upload-only 192.168.0.8 wallfree-f207-<version>.bin
    ```
 
    Das Skript prüft die Antwort des Bootloaders und meldet, ob die Datei angekommen ist
@@ -173,7 +176,7 @@ Monitoring, Browser-Tabs mit der Wallbox): Jede fremde Anfrage bricht die Übert
 **Steuerung wartet im Bootloader** (nur hochladen, ohne Anmeldung):
 
 ```bash
-./update.sh --upload-only 192.168.0.8 wallfree-<version>.bin
+./update.sh --upload-only 192.168.0.8 wallfree-f207-<version>.bin
 ```
 
 Statt 192.168.0.8 die bisherige Adresse angeben, solange der Bootloader kurz nach einem
@@ -184,7 +187,7 @@ bis zu 2 Minuten auf den Start von Wallfree.
 **Normales Update aus dem laufenden Wallfree** (übergibt selbst an den Bootloader):
 
 ```bash
-./update.sh -u admin:<passwort> <adresse> wallfree-<version>.bin
+./update.sh -u admin:<passwort> <adresse> wallfree-f207-<version>.bin
 ```
 
 `<adresse>` ist die Adresse der Weboberfläche, `admin:<passwort>` die Zugangsdaten von Wallfree.
