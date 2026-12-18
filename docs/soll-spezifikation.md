@@ -871,6 +871,51 @@ Abbildungen für `evse/state` (WARP-Semantik nach der
 Rahmenformat (geprüft 2026-10-19): evcc liest je Rahmen beliebig viele JSON-Objekte
 nacheinander; gesendet wird ein Objekt je Rahmen (auch für Browser einfach).
 
+### 12.1a Anmeldeseite mit Sitzungscookie (Vorschlag F46, offen)
+
+Vorschlag, noch nicht entschieden und nicht umgesetzt: Die Weboberfläche meldet sich über ein
+eigenes Formular an statt über den Anmeldedialog des Browsers. evcc, curl und Skripte
+bleiben bei Digest (SOLL-API-07). Grund: Der Dialog des Browsers lässt sich nicht abmelden,
+passt nicht zur Oberfläche und öffnet sich bei jeder Hintergrundabfrage, sobald die
+Steuerung eine Challenge sendet. Digest allein aus JavaScript reicht nicht, weil der Browser
+beim WebSocket-Aufbau keine eigene `Authorization`-Kopfzeile setzen kann und der
+Seitenaufruf selbst ohne JavaScript geschieht.
+
+| Kennung | Inhalt (Vorschlag) |
+| --- | --- |
+| SOLL-API-40 | **Freie Dateien:** `/`, `/app.js`, `/style.css`, `/vendor.js`, `/lizenzen.txt` ohne Anmeldung (enthalten keine Gerätedaten). Alle übrigen Ressourcen und `/ws` bleiben geschützt. |
+| SOLL-API-41 | **Anmelden:** Die Seite fragt `GET /login` an (401 mit Nonce im Körper, ohne `WWW-Authenticate`, damit kein Browserdialog erscheint), berechnet die Digest-Antwort in JavaScript und sendet `POST /login` mit einer Digest-Kopfzeile. Die Steuerung prüft sie wie jede andere Digest-Anmeldung. Das Passwort geht nicht über das Netz. Bremse und Ereignisprotokoll (Fehlversuche) wie SOLL-API-07. |
+| SOLL-API-42 | **Sitzung:** Bei Erfolg Cookie `wf_session` mit 128 Bit aus dem Zufallsgenerator der MCU, `Path=/; HttpOnly; SameSite=Strict` (ohne `Secure`, da kein TLS). Die Steuerung hält wenige Sitzungen im RAM. Sind alle belegt, verdrängt eine neue die am längsten unbenutzte. Alle Sitzungen enden mit dem Neustart und mit einer Änderung der Zugangsdaten. |
+| SOLL-API-43 | **Geltung:** Ein gültiger Cookie gilt wie eine Digest-Anmeldung, für alle Ressourcen und vor dem WebSocket-Upgrade. Im Werkszugang gilt dieselbe Beschränkung wie mit Digest (nur Passwortänderung, sonst 403). Digest bleibt daneben unverändert gültig. |
+| SOLL-API-44 | **CSRF:** Schreibende Anfragen, die sich nur über den Cookie anmelden, brauchen zusätzlich die Kopfzeile `X-Wallfree: 1`, sonst 403. Eine fremde Seite kann diese Kopfzeile ohne CORS-Freigabe nicht setzen, die Steuerung erteilt keine. Anfragen mit Digest brauchen sie nicht. |
+| SOLL-API-45 | **Abmelden:** `POST /logout` beendet die Sitzung (Cookie gelöscht, Platz frei). Die Weboberfläche zeigt dazu einen Knopf **Abmelden**. |
+| SOLL-API-46 | **Oberfläche:** Formular mit Benutzer und Passwort (`autocomplete` für Passwortmanager), das Absenden schickt das Formular nicht an die Steuerung, sondern nur den Prüfwert. Ohne gültige Sitzung (401 auf eine Abfrage) zeigt die Seite das Formular an Ort und Stelle; „Bitte neu anmelden“ mit Neuladen entfällt. Bei 429 Restzeit der Sperre. |
+
+**Sicherheit gegenüber heute:** Wer im LAN mitliest, kann einen Cookie bis zum Ende der
+Sitzung wiederverwenden. Heute sind mitgeschnittene Digest-Anfragen ebenfalls bis zum
+Neustart wiederholbar (keine Prüfung von `nc`, [Festlegung Nonces](implementierung.md#api-und-anmeldung)),
+und ohne TLS ist ohnehin alles mitlesbar. Das Passwort selbst bleibt in beiden Fällen
+geschützt; nur beim Ändern geht es lesbar über das Netz (unverändert).
+
+**Offene Fragen an den Nutzer:**
+
+1. Ablauf einer Sitzung: nur Neustart, Abmelden und Passwortänderung, oder zusätzlich nach
+   Untätigkeit (Vorschlag: 12 h ohne Anfrage)?
+2. Anzahl der Sitzungen (Vorschlag: 4, je etwa 28 Byte RAM).
+3. Cookie nur für die Browsersitzung (endet mit dem Schließen des Browsers) oder mit
+   „Angemeldet bleiben“ (`Max-Age`, endet spätestens mit dem Neustart der Steuerung)?
+   Vorschlag: nur Browsersitzung.
+4. Sitzung an die Absenderadresse binden (erschwert das Wiederverwenden eines mitgelesenen
+   Cookies, meldet aber bei Adresswechsel ab, z. B. WLAN/LAN am Notebook)? Vorschlag: nein.
+5. Die Rückfragen der Seite (Ereignisprotokoll löschen, Neustart, Firmware-Update) nutzen den
+   Bestätigungsdialog des Browsers (`confirm`). Im selben Zug durch eigene Rückfragen in der
+   Seite ersetzen? Vorschlag: ja. Die Warnung beim Verlassen der Seite während eines Updates
+   bleibt der Dialog des Browsers; eigene Texte lassen Browser dort nicht zu.
+
+**Prüfung:** PC (Unit-Tests Sitzungstabelle und Cookie-Prüfung, E2E: Anmelden, Abmelden,
+WebSocket mit Cookie, CSRF-Kopfzeile, Bremse, Digest für evcc unverändert); auf der
+Steuerung: Anmelden, WebSocket in Chrome und Firefox, evcc.
+
 ### 12.2 Interne Schnittstelle der Ladelogik
 
 | Kennung | Anforderung | Quelle |
@@ -1237,6 +1282,7 @@ Projekt): [Architektur](architektur.md#2-entscheidungen).
 | F43 | Kein neuer Vorgang bei Unterspannung (Nutzer 2026-12-14) | Ohne gute Versorgung (Hysterese 9,0/10,0 V, sofort) weder Verriegeln noch Ladestart; Laufendes und Entriegeln bleiben | Auf einer Steuerung mit Goldcaps läuft die MCU nach einem Stromausfall minutenlang weiter; die zusammenbrechende CP-Spannung sah wie ein Fahrzeug aus, Wallfree verriegelte (Prüfprotokoll Abschnitt 3). Ein laufender Ladevorgang endet beim Stromausfall ohnehin, weil das Schütz abfällt | SOLL-PROT-41 |
 | F44 | Abbruch bei Unterspannung, RCM ausgesetzt (Nutzer 2026-12-14) | Unter 9,0 V für > 100 ms Fehler ERR-SUPPLY (Klasse P), laufendes Laden endet sofort; RCM-Auswertung ausgesetzt, solange die Versorgung nicht gut und das Schütz aus ist; danach neuer RCM-Selbsttest | Ohne Versorgung ist der CP-Pegel und die Meldung des RCM-Moduls nicht verlässlich (am Gerät mit Goldcaps: DIODE und RCM-Fehler beim Abschalten); das Schütz soll aktiv abschalten, auch wenn die MCU weiterläuft. RCM bleibt bei eingeschaltetem Schütz aktiv, damit ein echter Fehlerstrom in den ersten 100 ms nicht übersehen wird | SOLL-PROT-41 |
 | F45 | Resetgrund Netzausfall (Nutzer 2026-12-15) | Merker `power_loss` in BKP19, solange ERR-SUPPLY ansteht und die Versorgung nicht zurück ist; Reset über NRST, POR oder BOR mit Merker heißt „Netzausfall“ | Nach einem Netz-aus am dritten Gerät zeigte Wallfree „Reset-Taster“: Die Spannungsüberwachung hält NRST, die Goldcaps halten den Prozessor über seiner eigenen POR-Schwelle; RCC_CSR meldet dann nur den Pin. Der Merker unterscheidet das ohne Messung | SOLL-RT-14 |
+| F46 | Anmeldeseite mit Sitzungscookie (Vorschlag 2026-12-18, **offen**) | eigenes Formular und Cookie für die Weboberfläche, Digest für evcc und Skripte unverändert; Einzelheiten und offene Fragen in [12.1a](#121a-anmeldeseite-mit-sitzungscookie-vorschlag-f46-offen) | Abmelden möglich, kein Browserdialog, WebSocket in jedem Browser | 12.1a, SOLL-API-07 |
 
 ### 15.2 Annahmen und offene Punkte
 
