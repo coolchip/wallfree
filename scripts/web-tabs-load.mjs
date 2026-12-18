@@ -32,6 +32,12 @@ async function tab(i) {
 	const ev = async (e) => (await send('Runtime.evaluate', { expression: e, returnByValue: true })).result.result.value;
 	await send('Network.enable'); await send('Fetch.enable', { handleAuthRequests: true, patterns: [{ urlPattern: '*' }] });
 	await send('Page.navigate', { url: `http://${host}/#/status` }); await sleep(3000);
+	// Anmeldeformular (F46); der Sitzungscookie gilt danach fuer alle Tabs dieser Instanz
+	await ev(`(() => { const p = document.querySelector('input[autocomplete=current-password]'); if (!p) return;
+		const set = (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); };
+		set(document.querySelector('input[autocomplete=username]'), ${JSON.stringify(user)}); set(p, ${JSON.stringify(pass)});
+		setTimeout(() => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Anmelden').click(), 50); })()`);
+	await sleep(2000);
 	await ev("localStorage.setItem('wallfree.expert', '1'); location.reload()"); await sleep(4000);
 	const hidden = i < Number(nHidden);
 	if (hidden) await ev("Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange'))");

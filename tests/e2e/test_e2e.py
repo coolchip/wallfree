@@ -111,8 +111,8 @@ class T1Api(SimCase):
         r = self.sim.request("GET", "/credentials", auth=auth)
         self.assertEqual(r.status, 200, r)
         self.assertEqual(r.json(), {"must_change": True, "user": "admin"})
-        # Oberflaeche auch im Werkszugang (Passwortaenderung)
-        r = self.sim.request("GET", "/", auth=auth)
+        # Oberflaeche ohne Anmeldung (F46, SOLL-API-40)
+        r = self.sim.request("GET", "/")
         self.assertEqual(r.status, 200)
         self.assertEqual(r.headers.get("content-encoding"), "gzip")
         self.assertIn(b"<html", gzip.decompress(r.body).lower())
@@ -132,6 +132,58 @@ class T1Api(SimCase):
                          {"must_change": False, "user": USER})
         self.assertEqual(self.sim.request("GET", "/evse/state", auth=Digest(*FACTORY)).status,
                          401)
+        self.assertEqual(self.sim.request("GET", "/evse/state", auth=self.auth).status, 200)
+
+    def test_04b_anmeldeseite(self):
+        # F46: Anmeldung der Oberflaeche ueber /login und Sitzungscookie
+        r = self.sim.request("GET", "/login")
+        self.assertEqual(r.status, 200)
+        self.assertNotIn("www-authenticate", r.headers)
+        self.assertIn('nonce="', r.json()["challenge"])
+        # ohne und mit falscher Anmeldung: 401 ohne Challenge (kein Browserdialog)
+        r = self.sim.request("POST", "/login", b"")
+        self.assertEqual(r.status, 401)
+        self.assertNotIn("www-authenticate", r.headers)
+        r, ck = self.sim.login(USER, "falschfalsch")
+        self.assertEqual((r.status, ck), (401, None))
+        self.assertNotIn("www-authenticate", r.headers)
+        r, ck = self.sim.login(USER, PASSWORD)
+        self.assertEqual(r.status, 200, r)
+        self.assertEqual(r.json(), {"must_change": False, "user": USER})
+        sc = r.headers["set-cookie"]
+        for attr in ("Path=/", "HttpOnly", "SameSite=Strict", "Max-Age=31536000"):
+            self.assertIn(attr, sc)
+        h = {"Cookie": "andere=1; " + ck}
+        self.assertEqual(self.sim.request("GET", "/evse/state", headers=h).status, 200)
+        bad = ck[:-1] + ("1" if ck[-1] == "0" else "0")
+        self.assertEqual(self.sim.request("GET", "/evse/state", headers={"Cookie": bad}).status, 401)
+        # schreibend nur mit X-Wallfree (CSRF); denselben Wert zurueckschreiben
+        cur = self.sim.get_json("/evse/external_current", self.auth)
+        r = self.sim.request("POST", "/evse/external_current", cur, headers=h)
+        self.assertEqual(r.status, 403, r)
+        r = self.sim.request("POST", "/evse/external_current", cur,
+                             headers=dict(h, **{"X-Wallfree": "1"}))
+        self.assertEqual(r.status, 200, r)
+        # WebSocket mit Cookie
+        ws = self.sim.ws_connect(cookie=ck)
+        self.assertEqual(ws.status, 101)
+        ws.close()
+        # Abmelden: Cookie geloescht, Sitzung ungueltig
+        r = self.sim.request("POST", "/logout", b"{}", headers=dict(h, **{"X-Wallfree": "1"}))
+        self.assertEqual(r.status, 200, r)
+        self.assertIn("Max-Age=0", r.headers["set-cookie"])
+        self.assertEqual(self.sim.request("GET", "/evse/state", headers=h).status, 401)
+        # vier Sitzungen; die fuenfte verdraengt die am laengsten unbenutzte
+        cks = [self.sim.login(USER, PASSWORD)[1] for _ in range(5)]
+        st = [self.sim.request("GET", "/evse/state", headers={"Cookie": c}).status for c in cks]
+        self.assertEqual(st, [401, 200, 200, 200, 200])
+        # geaenderte Zugangsdaten beenden alle Sitzungen
+        r = self.sim.request("POST", "/credentials", {"user": USER, "password": PASSWORD},
+                             headers={"Cookie": cks[4], "X-Wallfree": "1"})
+        self.assertEqual(r.status, 200, r)
+        st = [self.sim.request("GET", "/evse/state", headers={"Cookie": c}).status for c in cks]
+        self.assertEqual(st, [401] * 5)
+        # Digest (evcc) unveraendert
         self.assertEqual(self.sim.request("GET", "/evse/state", auth=self.auth).status, 200)
 
     def test_05_info_und_system(self):

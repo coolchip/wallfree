@@ -9,10 +9,10 @@ import { html, render, useState, useEffect, useRef } from './vendor.js';
 // Updates stellt die Seite deshalb keine Anfragen ausser denen des Update-Ablaufs.
 let quiet = false;
 
-// Anmeldung verloren (falsche, fehlende Zugangsdaten oder Sperre): Fuer Abfragen der Seite
-// schickt die Steuerung keine Anmeldeaufforderung (sonst oeffnete der Browser seinen Dialog
-// bei jeder Hintergrundabfrage erneut). Die Seite stellt alle Abfragen ein und bietet
-// "Neu anmelden" an; das Neuladen fragt einmal nach.
+// Anmeldung (F46): eigenes Formular, danach gilt der Sitzungscookie. Ohne gueltige Sitzung
+// (401) oder waehrend der Sperre (429) stellt die Seite alle Abfragen ein und zeigt das
+// Formular; fuer Abfragen der Seite schickt die Steuerung keine Anmeldeaufforderung, der
+// Dialog des Browsers erscheint also nicht.
 let authLost = null;
 let onAuthLost = () => {};
 function loseAuth(r) {
@@ -33,10 +33,15 @@ function api(path, opts) {
 	return run;
 }
 
+// X-Wallfree: schreibende Anfragen mit Sitzungscookie brauchen die Kopfzeile (CSRF, SOLL-API-44)
+const H = { 'X-Wallfree': '1' };
+
 async function request(path, opts) {
 	if (quiet) throw new Error('Update läuft');
 	if (authLost) throw new Error('Anmeldung erforderlich');
-	const r = await fetch(path, Object.assign({ cache: 'no-store', signal: AbortSignal.timeout(10000) }, opts));
+	const o = Object.assign({ cache: 'no-store', signal: AbortSignal.timeout(10000) }, opts);
+	o.headers = Object.assign({}, H, o.headers);
+	const r = await fetch(path, o);
 	authCheck(r);
 	let j = null;
 	try { j = await r.json(); } catch (e) { /* leer */ }
@@ -57,7 +62,7 @@ const shell = (line) => {
 		if (quiet) throw new Error('Update läuft');
 		if (authLost) throw new Error('Anmeldung erforderlich');
 		const r = await fetch('/system/shell', { method: 'POST', body: line, cache: 'no-store',
-			signal: AbortSignal.timeout(20000) });
+			headers: H, signal: AbortSignal.timeout(20000) });
 		authCheck(r);
 		const t = await r.text();
 		if (!r.ok) throw new Error(r.status === 413 ? 'Kommandozeile zu lang' : t || r.status + ' ' + r.statusText);
@@ -66,6 +71,75 @@ const shell = (line) => {
 	queue = run.catch(() => {});
 	return run;
 };
+// MD5 (RFC 1321) fuer den Digest-Pruefwert der Anmeldung; Eingabe als UTF-8
+function md5(str) {
+	const b = new TextEncoder().encode(str), n = ((b.length + 8) >> 6) + 1, w = new Uint32Array(n * 16);
+	for (let i = 0; i < b.length; i++) w[i >> 2] |= b[i] << ((i % 4) * 8);
+	w[b.length >> 2] |= 0x80 << ((b.length % 4) * 8);
+	w[n * 16 - 2] = b.length * 8;
+	const K = [], S = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21];
+	for (let i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32) >>> 0;
+	let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+	for (let j = 0; j < n * 16; j += 16) {
+		let A = a0, B = b0, C = c0, D = d0;
+		for (let i = 0; i < 64; i++) {
+			let F, g;
+			if (i < 16) { F = (B & C) | (~B & D); g = i; }
+			else if (i < 32) { F = (D & B) | (~D & C); g = (5 * i + 1) % 16; }
+			else if (i < 48) { F = B ^ C ^ D; g = (3 * i + 5) % 16; }
+			else { F = C ^ (B | ~D); g = (7 * i) % 16; }
+			const t = D, s = S[(i >> 4) * 4 + (i % 4)], x = (A + F + K[i] + w[j + g]) >>> 0;
+			D = C; C = B; B = (B + ((x << s) | (x >>> (32 - s)))) >>> 0; A = t;
+		}
+		a0 = (a0 + A) >>> 0; b0 = (b0 + B) >>> 0; c0 = (c0 + C) >>> 0; d0 = (d0 + D) >>> 0;
+	}
+	return [a0, b0, c0, d0].map((v) => [0, 8, 16, 24].map((k) => ((v >>> k) & 255).toString(16).padStart(2, '0')).join('')).join('');
+}
+
+// Anmelden (SOLL-API-41): Challenge holen, Digest-Antwort fuer POST /login berechnen; das
+// Passwort geht nicht ueber das Netz. Bei Erfolg setzt die Steuerung den Sitzungscookie.
+// @return Antwort von POST /login
+async function login(user, password) {
+	const r1 = await fetch('/login', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+	if (!r1.ok) return r1;
+	const ch = (await r1.json()).challenge;
+	const nonce = /nonce="([^"]+)"/.exec(ch)[1], realm = /realm="([^"]+)"/.exec(ch)[1];
+	const cnonce = Array.from(crypto.getRandomValues(new Uint8Array(8)), (x) => x.toString(16).padStart(2, '0')).join('');
+	const nc = '00000001';
+	const resp = md5(`${md5(`${user}:${realm}:${password}`)}:${nonce}:${nc}:${cnonce}:auth:${md5('POST:/login')}`);
+	const esc = (v) => v.replace(/["\\]/g, '\\$&');
+	return fetch('/login', { method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(10000), headers: {
+		Authorization: `Digest username="${esc(user)}", realm="${realm}", nonce="${nonce}", uri="/login", ` +
+			`algorithm=MD5, qop=auth, nc=${nc}, cnonce="${cnonce}", response="${resp}"` } });
+}
+
+async function logout() {
+	try { await post('/logout', {}); } catch (e) { /* Sitzung ohnehin weg */ }
+	authLost = { status: 0, until: 0, out: true };
+	onAuthLost(authLost);
+}
+
+// Rueckfrage in der Seite statt confirm() (F46); Promise mit true bei Bestaetigung
+let onAsk = () => {};
+const ask = (text, ok) => new Promise((res) => onAsk({ text, ok: ok || 'OK', res }));
+
+function Ask({ q, done }) {
+	const okRef = useRef(null);
+	useEffect(() => {
+		okRef.current && okRef.current.focus();
+		const key = (ev) => { if (ev.key === 'Escape') done(false); };
+		addEventListener('keydown', key);
+		return () => removeEventListener('keydown', key);
+	}, []);
+	return html`<div class="modal" onClick=${(ev) => { if (ev.target === ev.currentTarget) done(false); }}>
+		<div class="card" role="alertdialog" aria-modal="true">
+			<p>${q.text}</p>
+			<div class="row actions"><button onClick=${() => done(false)}>Abbrechen</button>
+				<button class="primary" ref=${okRef} onClick=${() => done(true)}>${q.ok}</button></div>
+		</div>
+	</div>`;
+}
+
 // Periodisch laden, nur solange die Seite sichtbar ist, beim Zurueckkehren sofort. Gedrosselte
 // Hintergrund-Tabs wachen im Handy-Browser alle zugleich im Minutentakt auf; ihre Abfragen
 // belegten dann die wenigen Verbindungsplaetze der Steuerung (implementierung.md).
@@ -370,7 +444,7 @@ function EventLog({ live, all }) {
 	const text = (x) => (x.kind === 'event' ? evText(x.event) : x.kind === 'cleared' ? 'Ereignisprotokoll gelöscht von ' + x.addr
 		: 'Anmeldung fehlgeschlagen von ' + x.addr + (x.count > 1 ? ' (' + x.count + '×)' : ''));
 	const clear = async () => {
-		if (!confirm('Alle Einträge des Ereignisprotokolls löschen? Das Löschen selbst bleibt als Eintrag stehen.')) return;
+		if (!await ask('Alle Einträge des Ereignisprotokolls löschen? Das Löschen selbst bleibt als Eintrag stehen.', 'Löschen')) return;
 		try {
 			await post('/system/log/clear', {});
 			setMsg(null);
@@ -703,7 +777,7 @@ function Errors() {
 
 // Neustart (SOLL-API-31): ein laufender Ladevorgang endet geordnet
 async function restart(setMsg) {
-	if (!confirm('Steuerung neu starten? Ein laufender Ladevorgang wird beendet.')) return;
+	if (!await ask('Steuerung neu starten? Ein laufender Ladevorgang wird beendet.', 'Neu starten')) return;
 	try {
 		await post('/system/restart', {});
 		setMsg({ ok: true, text: 'Neustart (laufendes Laden endet geordnet) … Seite lädt in 25 s neu' });
@@ -951,11 +1025,31 @@ async function waitFor(what, seconds) {
 const STAGES = [['Vorbereiten', 2], ['Übertragen', 3], ['Neustart', 5]];
 const mmss = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 
+const PENDING = 'wallfree-update-crc';
+
 function Update({ onBusy }) {
 	const [file, setFile] = useState(null); // {name, buf, check}
 	const [step, setStep] = useState(-1);
 	const [tries, setTry] = useState(1); // Upload-Versuch 1..3
 	const [msg, setMsg] = useState(null);
+	// SOLL-BOOT-35: erst die Pruefsumme der laufenden Firmware belegt das ganze Abbild
+	const showResult = async (crc, reload) => {
+		const si = await api('/system/info');
+		sessionStorage.removeItem(PENDING);
+		const ok = si.update_result && si.update_result.ok && si.image && si.image.ok &&
+			si.image.crc === crc;
+		setStep(5);
+		setMsg({ ok, reload: ok && reload, text: ok ? 'Update erfolgreich, ' + fwName(si.firmware + '+' + si.build) + (reload ? '. Seite lädt neu …' : '.')
+			: si.image && !si.image.ok ? 'Update unvollständig angekommen: Die Firmware ist ' +
+				'beschädigt, Laden ist gesperrt. Bitte das Update wiederholen.'
+			: 'Update fehlgeschlagen, es läuft ' + fwName(si.firmware + '+' + si.build) + '.' });
+		if (ok && reload) setTimeout(() => location.reload(), 3000);
+	};
+	// Ergebnis eines Updates, dessen Neustart die Anmeldung beendet hatte
+	useEffect(() => {
+		const crc = sessionStorage.getItem(PENDING);
+		if (crc) showResult(crc, false).catch(() => {});
+	}, []);
 	const busy = step >= 0 && step < 5;
 	const [t0, setT0] = useState(0);
 	const [now, setNow] = useState(0);
@@ -965,7 +1059,7 @@ function Update({ onBusy }) {
 		return () => clearInterval(t);
 	}, [busy]);
 	// nach Erfolg bis zum Neuladen: die Live-Verbindung steht dann noch nicht wieder
-	const hold = busy || (step === 5 && msg && msg.ok);
+	const hold = busy || (step === 5 && msg && msg.reload);
 	// Kopfzeile und Ausgrauen (Main); Schliessen des Tabs braeche den Upload ab
 	useEffect(() => { onBusy(hold); }, [hold]);
 	useEffect(() => {
@@ -989,8 +1083,8 @@ function Update({ onBusy }) {
 			'Weboberfläche nicht mehr erreichbar. Wirklich aufspielen?';
 		const others = '\n\nVorher evcc und andere Programme anhalten, die die Wallbox abfragen, und ' +
 			'weitere Browser-Tabs schließen: Jede Anfrage während des Hochladens bricht das Update ab.';
-		if (!confirm((ver ? fwName(ver) + ' aufspielen? Ein laufender Ladevorgang wird beendet.'
-			: foreign) + others)) return;
+		if (!await ask((ver ? fwName(ver) + ' aufspielen? Ein laufender Ladevorgang wird beendet.'
+			: foreign) + others, 'Aufspielen')) return;
 		setMsg(null);
 		setT0(Date.now());
 		setNow(Date.now());
@@ -1029,16 +1123,10 @@ function Update({ onBusy }) {
 			if (!await waitFor('wallfree', 180)) throw new Error('Wallfree meldet sich nicht zurück.');
 			quiet = false;
 			setStep(4);
-			const si = await api('/system/info');
-			// SOLL-BOOT-35: erst die Pruefsumme der laufenden Firmware belegt das ganze Abbild
-			const ok = si.update_result && si.update_result.ok && si.image && si.image.ok &&
-				si.image.crc === c.crc;
-			setStep(5);
-			setMsg({ ok, text: ok ? 'Update erfolgreich, ' + fwName(si.firmware + '+' + si.build) + '. Seite lädt neu …'
-				: si.image && !si.image.ok ? 'Update unvollständig angekommen: Die Firmware ist ' +
-					'beschädigt, Laden ist gesperrt. Bitte das Update wiederholen.'
-				: 'Update fehlgeschlagen, es läuft ' + fwName(si.firmware + '+' + si.build) + '.' });
-			if (ok) setTimeout(() => location.reload(), 3000);
+			// Der Neustart beendet die Sitzung (F46): Nach der erneuten Anmeldung prueft die
+			// wieder geladene Karte das Ergebnis (pendingCheck)
+			sessionStorage.setItem(PENDING, c.crc);
+			await showResult(c.crc, true);
 		} catch (e) {
 			quiet = false;
 			setStep(-1);
@@ -1106,7 +1194,8 @@ function SystemPage({ onBusy, expert, setExpert }) {
 			${si.update_result && html`<tr><td>Letztes Update</td><td class="num ${si.update_result.ok ? 'ok' : 'bad'}">
 				${si.update_result.ok ? 'erfolgreich' : 'fehlgeschlagen'}</td></tr>`}
 		</table>`}
-		<div class="row actions"><button onClick=${() => restart(setMsg)}>Neu starten</button></div>
+		<div class="row actions"><button onClick=${() => restart(setMsg)}>Neu starten</button>
+			<button onClick=${logout}>Abmelden</button></div>
 		<${Msg} m=${msg} />
 	<//>
 	<${Card} title="Einrichtungsassistent">
@@ -1240,8 +1329,10 @@ function Credentials({ first }) {
 		if (p1 !== p2) { setMsg({ ok: false, text: 'Passwörter verschieden' }); return; }
 		try {
 			await post('/credentials', { user: u, password: p1 });
-			setMsg({ ok: true, text: 'Gespeichert. Bitte mit den neuen Zugangsdaten anmelden.' });
-			setTimeout(() => location.reload(), 2500);
+			// alle Sitzungen enden (F46): mit den neuen Zugangsdaten gleich wieder anmelden
+			const r = await login(u, p1);
+			setMsg({ ok: true, text: r.ok ? 'Gespeichert.' : 'Gespeichert. Bitte mit den neuen Zugangsdaten anmelden.' });
+			setTimeout(() => location.reload(), 1500);
 		} catch (e) { setMsg({ ok: false, text: e.message }); }
 	};
 	return html`<${Card} title=${first ? 'Zugangsdaten festlegen' : 'Zugangsdaten ändern'}>
@@ -1880,37 +1971,73 @@ function Main() {
 		</main>`;
 }
 
-// Hinweis statt Browserdialog, wenn die Anmeldung nicht mehr gilt (z. B. nach einem Update
-// mit Werkseinstellungen, Werksreset oder geaenderten Zugangsdaten in einem anderen Tab)
-function AuthLost({ lost }) {
+// Anmeldeformular (SOLL-API-46): beim ersten Aufruf, nach Ablauf der Sitzung (Neustart, Update,
+// Werksreset, 24 h ohne Anfrage, geaenderte Zugangsdaten in einem anderen Tab) und nach dem
+// Abmelden; waehrend der Sperre mit Restzeit
+function Login({ lost, expired, onIn }) {
+	const [u, setU] = useState('');
+	const [p, setP] = useState('');
+	const [msg, setMsg] = useState(lost && lost.out ? { ok: true, text: 'Abgemeldet.' } : null);
+	const [until, setUntil] = useState(lost ? lost.until : 0);
 	const [now, setNow] = useState(Date.now());
-	const wait = Math.ceil((lost.until - now) / 1000);
+	const [busy, setBusy] = useState(false);
+	const wait = Math.ceil((until - now) / 1000);
 	useEffect(() => {
 		if (wait <= 0) return undefined;
 		const t = setTimeout(() => setNow(Date.now()), 1000);
 		return () => clearTimeout(t);
-	}, [now]);
-	return html`<header><div class="hbar"><${Logo} /></div></header><main><section class="card">
-		<h2>Bitte neu anmelden</h2>
-		${lost.status === 429
-			? html`<p>Zu viele Fehlversuche von diesem Gerät. Die Steuerung nimmt die Anmeldung ${wait > 0 ? `in ${wait} s` : 'jetzt'} wieder an.</p>`
-			: html`<p>Die Anmeldung ist abgelaufen, zum Beispiel nach einem Neustart, einem Firmware-Update oder einem Werksreset.</p>`}
-		<p><button class="primary" disabled=${wait > 0} onClick=${() => location.reload()}>Neu anmelden</button></p>
-	</section></main>`;
+	}, [now, until]);
+	const submit = async (ev) => {
+		ev.preventDefault();
+		setBusy(true);
+		setMsg(null);
+		try {
+			const r = await login(u, p);
+			if (r.ok) { onIn(await r.json()); return; }
+			if (r.status === 429) {
+				setUntil(Date.now() + parseInt(r.headers.get('Retry-After') || '0', 10) * 1000);
+				setNow(Date.now());
+			} else {
+				setMsg({ ok: false, text: r.status === 401 ? 'Benutzer oder Passwort falsch.' : r.status + ' ' + r.statusText });
+			}
+		} catch (e) { setMsg({ ok: false, text: 'Keine Verbindung: ' + e.message }); }
+		setBusy(false);
+	};
+	return html`<header><div class="hbar"><${Logo} /></div></header><main><${Card} title="Anmelden">
+		${expired && !(lost && lost.out) && html`<p class="msg">Die Anmeldung ist abgelaufen, zum Beispiel nach einem Neustart,
+			einem Firmware-Update oder einem Werksreset.</p>`}
+		<form onSubmit=${submit}>
+			<label>Benutzer<input value=${u} onInput=${(e) => setU(e.target.value)} autocomplete="username" autofocus /></label>
+			<label>Passwort<input type="password" value=${p} onInput=${(e) => setP(e.target.value)} autocomplete="current-password" /></label>
+			<button class="primary" type="submit" disabled=${busy || wait > 0 || !u || !p}>Anmelden</button>
+		</form>
+		${wait > 0 && html`<p class="warn msg">Zu viele Fehlversuche von diesem Gerät. Die Steuerung nimmt die Anmeldung in ${wait} s wieder an.</p>`}
+		<${Msg} m=${msg} />
+	<//></main>`;
 }
 
 function App() {
 	const [cred, setCred] = useState(null);
 	const [err, setErr] = useState(null);
 	const [lost, setLost] = useState(authLost);
-	useEffect(() => { onAuthLost = (l) => setLost(l); api('/credentials').then(setCred).catch((e) => setErr(e.message)); }, []);
-	if (lost) return html`<${AuthLost} lost=${lost} />`;
-	if (err) return html`<p class="pad bad">Keine Verbindung: ${err}</p>`;
-	if (!cred) return html`<p class="pad muted">Lade …</p>`;
-	if (cred.must_change) {
-		return html`<header><div class="hbar"><${Logo} /></div></header><main><${Credentials} first=${true} /></main>`;
-	}
-	return html`<${Main} />`;
+	const [expired, setExpired] = useState(false);
+	const [q, setQ] = useState(null);
+	const had = useRef(false); // schon angemeldet gewesen: Hinweis auf abgelaufene Anmeldung
+	useEffect(() => {
+		onAuthLost = (l) => { setExpired(had.current); setCred(null); setLost(l); };
+		onAsk = setQ;
+		api('/credentials').then((c) => { had.current = true; setCred(c); })
+			.catch((e) => { if (!authLost) setErr(e.message); });
+	}, []);
+	const onIn = (c) => { authLost = null; had.current = true; setLost(null); setErr(null); setExpired(false); setCred(c); };
+	const answer = (yes) => { q.res(yes); setQ(null); };
+	let page;
+	if (lost) page = html`<${Login} lost=${lost} expired=${expired} onIn=${onIn} />`;
+	else if (err) page = html`<p class="pad bad">Keine Verbindung: ${err}</p>`;
+	else if (!cred) page = html`<p class="pad muted">Lade …</p>`;
+	else if (cred.must_change) page = html`<header><div class="hbar"><${Logo} /></div></header><main><${Credentials} first=${true} /></main>`;
+	else page = html`<${Main} />`;
+	return html`${page}${q && html`<${Ask} q=${q} done=${answer} />`}`;
 }
 
 render(html`<${App} />`, document.getElementById('app'));

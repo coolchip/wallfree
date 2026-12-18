@@ -11,6 +11,7 @@ zephyr_library_sources(
   sysconf.c
   mqtt.c
   ratelimit.c
+  session.c
   reset.c
   ntp.c
   ha.c

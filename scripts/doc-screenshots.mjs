@@ -31,6 +31,10 @@ const pending = new Map();
 ws.addEventListener('message', (m) => {
 	const d = JSON.parse(m.data);
 	if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); return; }
+	if (d.method === 'Runtime.bindingCalled') {
+		if (d.params.name === 'wfDialog') void 0;
+		if (d.params.name === 'wfLogin') fillLogin(cred[0], cred[1]);
+	}
 	if (d.method === 'Fetch.authRequired') {
 		send('Fetch.continueWithAuth', { requestId: d.params.requestId,
 			authChallengeResponse: { response: 'ProvideCredentials', username: cred[0], password: cred[1] } });
@@ -78,7 +82,30 @@ const curl = (path, body) => execFileSync('curl', ['-s', '--digest', '-u', cred.
 	...(body ? ['-H', 'Content-Type: application/json', '-d', JSON.stringify(body)] : []), base + path]).toString();
 const setCurrent = (ma) => curl('/evse/external_current', { current: ma });
 
+const evalJs = async (expr) => (await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })).result.result.value;
+// Anmeldeformular und Rueckfragen der Seite (F46): ein Beobachter in der Seite meldet sie ueber
+// Bindings; das Skript fuellt das Formular mit den aktuellen Zugangsdaten bzw. bestaetigt
+const PAGE_HOOKS = `new MutationObserver(() => {
+	const m = document.querySelector('.modal');
+	if (m && !m.dataset.seen) { m.dataset.seen = 1; wfDialog(m.querySelector('p').innerText);
+		setTimeout(() => m.querySelector('button.primary').click(), 50); }
+	const p = document.querySelector('input[autocomplete=current-password]');
+	if (p && !p.dataset.auto) { p.dataset.auto = 1; wfLogin(''); }
+}).observe(document, { childList: true, subtree: true });`;
+const fillLogin = (u, p) => evalJs(`(() => {
+	const set = (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); };
+	set(document.querySelector('input[autocomplete=username]'), ${JSON.stringify(u)});
+	set(document.querySelector('input[autocomplete=current-password]'), ${JSON.stringify(p)});
+	setTimeout(() => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Anmelden').click(), 50);
+})()`);
+const installHooks = async () => {
+	await send('Runtime.addBinding', { name: 'wfDialog' });
+	await send('Runtime.addBinding', { name: 'wfLogin' });
+	await send('Page.addScriptToEvaluateOnNewDocument', { source: PAGE_HOOKS });
+};
+
 await send('Page.enable');
+await installHooks();
 await send('Network.enable'); // vor dem WebSocket-Aufbau, sonst wirkt "offline" nicht auf ihn
 await send('Fetch.enable', { handleAuthRequests: true, patterns: [{ urlPattern: '*' }] });
 await view(1100, 800);

@@ -60,7 +60,8 @@ zum Beispiel `http://192.168.178.42/` oder, wenn der Router Namen auflöst,
 
 ## 3 Erste Anmeldung
 
-Beim Aufruf fragt der Browser nach Benutzer und Passwort. Im Werkszustand gilt:
+Beim Aufruf zeigt die Seite das Formular **Anmelden** für Benutzer und Passwort. Im
+Werkszustand gilt:
 
 | Benutzer | Passwort |
 | --- | --- |
@@ -73,7 +74,7 @@ Auch andere Programme (z. B. ein Energiemanagement) erhalten bis dahin keinen Zu
 
 1. Benutzernamen eintragen (1 bis 32 Zeichen) oder `admin` beibehalten.
 2. Neues Passwort zweimal eingeben (8 bis 64 Zeichen).
-3. **Speichern** wählen. Die Seite lädt neu, und der Browser fragt nach den neuen Zugangsdaten.
+3. **Speichern** wählen. Die Seite meldet sich mit den neuen Zugangsdaten an und lädt neu.
 
 Die neuen Zugangsdaten gelten für die Weboberfläche und für alle anderen Programme, die auf
 die Steuerung zugreifen (z. B. evcc). Ein vergessenes Passwort lässt sich nur über den
@@ -84,11 +85,13 @@ Steuerung dieses Gerät für 10 Sekunden, bei weiteren Fehlversuchen jeweils dop
 bis höchstens 5 Minuten. Während der Sperre wird auch das richtige Passwort abgewiesen
 (Meldung „zu viele Fehlversuche“). Andere Geräte sind nicht betroffen.
 
-**Bitte neu anmelden:** Ist die Anmeldung einer offenen Seite abgelaufen, zum Beispiel nach
-einem Neustart, einem Firmware-Update oder einem Werksreset, zeigt die Seite den Hinweis
-„Bitte neu anmelden“ und fragt nicht von selbst nach. **Neu anmelden** lädt sie neu, und der
-Browser fragt einmal nach den Zugangsdaten. Während einer Sperre nach
-Fehlversuchen zeigt der Hinweis die verbleibende Zeit.
+**Angemeldet bleiben und abmelden:** Die Anmeldung gilt für diesen Browser, auch nachdem er
+geschlossen wurde. Sie endet nach 24 Stunden ohne Zugriff, mit jedem Neustart der Steuerung
+(auch nach einem Firmware-Update oder Werksreset), wenn die Zugangsdaten geändert werden,
+und mit **Abmelden** unter System. Die Steuerung hält höchstens 4 Anmeldungen gleichzeitig;
+eine fünfte beendet die am längsten unbenutzte. Ist die Anmeldung einer offenen Seite
+abgelaufen, zeigt die Seite wieder das Formular. Während einer Sperre nach Fehlversuchen
+nennt sie die verbleibende Zeit. Passwortmanager des Browsers können das Formular ausfüllen.
 
 ### 3.1 Einrichtungsassistent
 
@@ -575,8 +578,10 @@ Sie es deshalb nur in einem vertrauenswürdigen Netz.
 
 **Neu starten** startet die Steuerung neu, z. B. damit geänderte Netzwerk- oder
 Zählereinstellungen wirken. Ein laufender Ladevorgang wird vorher geordnet beendet. Die Seite
-lädt nach etwa 25 Sekunden neu. Der Verlauf beginnt danach leer, das Ereignisprotokoll bleibt;
-alle Einstellungen bleiben erhalten.
+lädt nach etwa 25 Sekunden neu und fragt nach der Anmeldung. Der Verlauf beginnt danach leer,
+das Ereignisprotokoll bleibt; alle Einstellungen bleiben erhalten.
+
+**Abmelden** beendet die Anmeldung in diesem Browser; die Seite zeigt wieder das Formular.
 
 **Einrichtungsassistent:** ruft den Assistenten erneut auf ([3.1](#31-einrichtungsassistent)).
 
@@ -618,7 +623,8 @@ wiederholen. Kommandos wirken sofort und ohne Rückfrage, wie Änderungen in den
    Vorbereiten, Übertragen und Neustart. Das dauert meist weniger als eine Minute; die Steuerung ist
    in dieser Zeit nicht erreichbar, unter der Kopfzeile steht „Update läuft“. Die Seite **nicht
    schließen** (der Browser fragt sonst nach).
-5. Nach „Update erfolgreich“ lädt die Seite neu. Erfolgreich heißt: Die Prüfsumme der laufenden
+5. Der Neustart beendet die Anmeldung: Die Seite zeigt das Formular **Anmelden** und nach der
+   Anmeldung „Update erfolgreich“. Erfolgreich heißt: Die Prüfsumme der laufenden
    Firmware stimmt mit der Datei überein. Unter System steht dann die neue Firmware und
    „Letztes Update: erfolgreich“; die Übersicht nennt das Update unter den letzten Ereignissen.
 

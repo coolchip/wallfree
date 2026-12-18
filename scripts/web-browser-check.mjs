@@ -32,19 +32,25 @@ await new Promise((r) => ws.addEventListener('open', r));
 let id = 0;
 const pending = new Map();
 const logs = [];
-const dialogs = [];
+const dialogs = []; // Rueckfragen der Seite
+const native = []; // Dialoge des Browsers (soll leer bleiben, F46)
+let logins = 0;
 const netLog = [];
 const conns = new Set(); // TCP-Verbindungen der API-Abfragen in einem Zeitfenster // HTTP-Anfragen und WebSocket-Auf-/Abbau der Seite
 ws.addEventListener('message', (m) => {
 	const d = JSON.parse(m.data);
 	if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); return; }
+	if (d.method === 'Runtime.bindingCalled') {
+		if (d.params.name === 'wfDialog') dialogs.push(d.params.payload);
+		if (d.params.name === 'wfLogin') { logins++; fillLogin(user, pass); }
+	}
 	if (d.method === 'Fetch.authRequired') {
 		send('Fetch.continueWithAuth', { requestId: d.params.requestId,
 			authChallengeResponse: { response: 'ProvideCredentials', username: user, password: pass } });
 	} else if (d.method === 'Fetch.requestPaused') {
 		send('Fetch.continueRequest', { requestId: d.params.requestId });
 	} else if (d.method === 'Page.javascriptDialogOpening') {
-		dialogs.push(d.params.message);
+		native.push(d.params.message);
 		send('Page.handleJavaScriptDialog', { accept: true });
 	} else if (d.method === 'Runtime.consoleAPICalled' || d.method === 'Runtime.exceptionThrown') {
 		logs.push(JSON.stringify(d.params).slice(0, 300));
@@ -80,7 +86,29 @@ function shell(cmd) {
 	});
 }
 
+// Anmeldeformular und Rueckfragen der Seite (F46): ein Beobachter in der Seite meldet sie ueber
+// Bindings; das Skript fuellt das Formular mit den aktuellen Zugangsdaten bzw. bestaetigt
+const PAGE_HOOKS = `new MutationObserver(() => {
+	const m = document.querySelector('.modal');
+	if (m && !m.dataset.seen) { m.dataset.seen = 1; wfDialog(m.querySelector('p').innerText);
+		setTimeout(() => m.querySelector('button.primary').click(), 50); }
+	const p = document.querySelector('input[autocomplete=current-password]');
+	if (p && !p.dataset.auto) { p.dataset.auto = 1; wfLogin(''); }
+}).observe(document, { childList: true, subtree: true });`;
+const fillLogin = (u, p) => evalJs(`(() => {
+	const set = (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); };
+	set(document.querySelector('input[autocomplete=username]'), ${JSON.stringify(u)});
+	set(document.querySelector('input[autocomplete=current-password]'), ${JSON.stringify(p)});
+	setTimeout(() => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Anmelden').click(), 50);
+})()`);
+const installHooks = async () => {
+	await send('Runtime.addBinding', { name: 'wfDialog' });
+	await send('Runtime.addBinding', { name: 'wfLogin' });
+	await send('Page.addScriptToEvaluateOnNewDocument', { source: PAGE_HOOKS });
+};
+
 await send('Page.enable');
+await installHooks();
 await send('Runtime.enable');
 await send('Network.enable');
 await send('Fetch.enable', { handleAuthRequests: true, patterns: [{ urlPattern: '*' }] });
@@ -89,6 +117,7 @@ const out = {};
 await send('Page.navigate', { url: base });
 await sleep(3000);
 out.simple1 = await text();
+out.firstLogins = logins;
 // Zustand am Logo-Punkt, Hinweisleiste nur bei Stoerung (Kopfzeile Variante A)
 const conn = "(() => { const e = document.querySelector('.logo .conn'); const b = document.querySelector('header .banner'); return e.dataset.conn + '|' + e.title + '|' + (b ? b.innerText.trim() : '') + '|' + document.querySelector('main').className; })()";
 out.mode1 = await evalJs(conn);
@@ -206,7 +235,7 @@ await sleep(1500);
 const p1 = await api('/evse/params');
 out.params = [p0.wakeup_mode, p1.wakeup_mode, p0.reject_state_d, p1.reject_state_d];
 out.paramMsg = await evalJs(`${paramRow('wakeup_mode')}.innerText`);
-await evalJs(`fetch('/evse/params', { method: 'POST', body: JSON.stringify({ wakeup_mode: ${p0.wakeup_mode}, reject_state_d: ${p0.reject_state_d} }) })`);
+await evalJs(`fetch('/evse/params', { method: 'POST', headers: { 'X-Wallfree': '1' }, body: JSON.stringify({ wakeup_mode: ${p0.wakeup_mode}, reject_state_d: ${p0.reject_state_d} }) })`);
 
 // Ereignisprotokoll per Klick loeschen (mit Rueckfrage)
 await go('#/status');
@@ -250,7 +279,7 @@ await sleep(32000); // Seite laedt nach 25 s neu, Simulation startet per execv n
 const si = await api('/system/info');
 const cfg1 = await api('/system/config');
 out.restart = [si.reset_reason, cfg1.active.net_hostname, (await api('/system/log')).boot - boot0];
-await evalJs(`fetch('/system/config', { method: 'POST', body: JSON.stringify({ net_hostname: ${JSON.stringify(cfg0.saved.net_hostname)} }) })`);
+await evalJs(`fetch('/system/config', { method: 'POST', headers: { 'X-Wallfree': '1' }, body: JSON.stringify({ net_hostname: ${JSON.stringify(cfg0.saved.net_hostname)} }) })`);
 
 // Zugangsdaten: Benutzer vorbelegt, Passwort aendern (Seite laedt neu, neue Anmeldung), zurueck
 const changePw = async (pw) => {
@@ -261,19 +290,28 @@ const changePw = async (pw) => {
 	await click('Speichern');
 	await sleep(1000);
 	const msg = await text();
-	pass = pw; // Chrome fragt nach dem Neuladen neu an
+	pass = pw; // die Seite meldet sich selbst mit den neuen Daten an (F46)
 	await sleep(4000);
-	return [u, msg.includes('Bitte mit den neuen Zugangsdaten anmelden'), (await api('/system/info')).firmware];
+	return [u, msg.includes('Gespeichert.'), (await api('/system/info')).firmware];
 };
 out.pw1 = await changePw(pass0 + '-neu');
 out.pw2 = await changePw(pass0);
+// Abmelden: Formular "Abgemeldet.", der Beobachter meldet sich gleich wieder an
+await go('#/system');
+const l0 = logins;
+out.logoutClick = await click('Abmelden');
+await sleep(3000);
+out.afterLogout = [logins - l0, await text()];
 out.dialogs = dialogs;
+out.native = native;
 out.logs = logs;
 writeFileSync(`${outdir}/browse.json`, JSON.stringify(out, null, 1));
 ws.close();
 chrome.kill();
 
 const checks = [
+	['Anmeldung ueber das Formular, kein Dialog des Browsers', out.firstLogins === 1 && native.length === 0],
+	['Abmelden und wieder anmelden', out.logoutClick && out.afterLogout[0] === 1 && out.afterLogout[1].includes('Firmware')],
 	['einfache Ansicht ab Werk: Status ohne Rohwerte', /ereignisprotokoll/i.test(out.simpleStatus)
 		&& !/ladelogik/i.test(out.simpleStatus) && !/cp-oszilloskop/i.test(out.simpleStatus)],
 	['Status: Verbindungen (Netzwerk, Uhrzeit, MQTT, Zaehler)', /verbindungen/i.test(out.simpleStatus)

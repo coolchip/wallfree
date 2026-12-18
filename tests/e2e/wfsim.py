@@ -160,15 +160,17 @@ class Sim:
 
     # ---------------------------------------------------------- HTTP
 
-    def request(self, method, path, body=None, auth=None, timeout=5, retry=True):
-        """Anfrage; mit auth (Digest) wie evcc: nach 401 einmal mit neuer Challenge."""
+    def request(self, method, path, body=None, auth=None, timeout=5, retry=True, headers=None):
+        """Anfrage; mit auth (Digest) wie evcc: nach 401 einmal mit neuer Challenge.
+        headers: zusaetzliche Kopfzeilen (z. B. Cookie der Weboberflaeche)."""
+        extra = headers or {}
         data = None
         if body is not None:
             data = body if isinstance(body, (bytes, str)) else json.dumps(body)
             if isinstance(data, str):
                 data = data.encode()
         for attempt in range(2):
-            headers = {}
+            headers = dict(extra)
             if data is not None:
                 headers["Content-Type"] = "application/json"
             if auth is not None and auth.nonce is not None:
@@ -270,8 +272,21 @@ class Sim:
 
     # ---------------------------------------------------------- WebSocket
 
-    def ws_connect(self, auth=None, timeout=5):
-        return WebSocket(self.http_port, auth, timeout)
+    def ws_connect(self, auth=None, timeout=5, cookie=None):
+        return WebSocket(self.http_port, auth, timeout, cookie)
+
+    def login(self, user, password):
+        """Anmeldung wie die Weboberflaeche (F46): Challenge holen, Digest fuer POST /login.
+        @return (Antwort, Cookie-Wert "wf_session=..." oder None)"""
+        r = self.request("GET", "/login")
+        if r.status != 200:
+            return r, None
+        d = Digest(user, password)
+        d.take_challenge(r.json()["challenge"])
+        r = self.request("POST", "/login", b"", headers={"Authorization": d.header("POST", "/login")},
+                         retry=False)
+        m = re.match(r"(wf_session=[0-9a-f]{32});", r.headers.get("set-cookie", ""))
+        return r, m.group(1) if m else None
 
 
 LOG_LINE = re.compile(r"^\[\d\d:\d\d:\d\d\.\d{3},\d{3}\] ")
@@ -288,7 +303,7 @@ def clean_telnet(b):
 class WebSocket:
     """Minimaler WebSocket-Client (RFC 6455), Anmeldung vorab wie evcc."""
 
-    def __init__(self, port, auth, timeout):
+    def __init__(self, port, auth, timeout, cookie=None):
         self.s = socket.create_connection(("127.0.0.1", port), timeout=timeout)
         key = base64.b64encode(os.urandom(16)).decode()
         req = (f"GET /ws HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUpgrade: websocket\r\n"
@@ -296,6 +311,8 @@ class WebSocket:
                f"Sec-WebSocket-Version: 13\r\n")
         if auth is not None:
             req += f"Authorization: {auth.header('GET', '/ws')}\r\n"
+        if cookie is not None:
+            req += f"Cookie: {cookie}\r\n"
         self.s.sendall((req + "\r\n").encode())
         head = b""
         while b"\r\n\r\n" not in head:

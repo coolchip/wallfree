@@ -4,8 +4,11 @@
  * Zaehler SOLL-MTR-30/31, MQTT-Status SOLL-MQTT-30, Konsole SOLL-SH-19), Umfang fuer evcc
  * ueber die Vorlage tinkerforge-warp-ws.
  *
- *  - Alle Ressourcen mit HTTP-Digest (MD5, qop=auth). Im Werkszugang
- *    beantwortet die API nur /credentials, sonst 403.
+ *  - Alle Ressourcen mit HTTP-Digest (MD5, qop=auth) oder dem Sitzungscookie der
+ *    Weboberflaeche (F46, 12.1a): POST /login prueft eine Digest-Anmeldung und setzt
+ *    den Cookie, POST /logout beendet die Sitzung. Schreibende Anfragen mit Cookie
+ *    brauchen die Kopfzeile X-Wallfree (CSRF). Die Dateien der Oberflaeche sind frei.
+ *    Im Werkszugang beantwortet die API nur /credentials und /login, sonst 403.
  *  - WebSocket /ws: Anmeldung und freier Platz werden vor dem Upgrade (101)
  *    geprueft (Zephyr-Patch, ws_upgrade_check); abgewiesen wird mit 401
  *    (frische Challenge), 403, 429 oder 503 wie bei den uebrigen Ressourcen.
@@ -26,12 +29,14 @@
 #include <zephyr/net/net_if.h>
 #include <zephyr/net/socket.h>
 #include <zephyr/net/websocket.h>
+#include <zephyr/random/random.h>
 #include <wallfree/api/alog.h>
 #include <wallfree/api/events.h>
 #include <wallfree/api/evse_api.h>
 #include <wallfree/api/history.h>
 #include <wallfree/api/meter_json.h>
 #include <wallfree/api/ratelimit.h>
+#include <wallfree/api/session.h>
 #include <wallfree/evse/persist.h>
 #include "auth.h"
 #include "evse_task.h"
@@ -60,6 +65,8 @@ LOG_MODULE_REGISTER(http_api, LOG_LEVEL_INF);
 
 HTTP_SERVER_REGISTER_HEADER_CAPTURE(capture_auth, "Authorization");
 HTTP_SERVER_REGISTER_HEADER_CAPTURE(capture_fetch_mode, "Sec-Fetch-Mode");
+HTTP_SERVER_REGISTER_HEADER_CAPTURE(capture_cookie, "Cookie");
+HTTP_SERVER_REGISTER_HEADER_CAPTURE(capture_csrf, "X-Wallfree");
 
 static char out[OUT_MAX];          /* Antwortpuffer (nur Server-Thread) */
 static char challenge[160];
@@ -67,6 +74,14 @@ static struct http_header hdr_auth = {.name = "WWW-Authenticate", .value = chall
 static char retry_after[12];
 static struct http_header hdr_retry = {.name = "Retry-After", .value = retry_after};
 static struct wf_rl rl; /* Bremse je Absender (nur Server-Thread) */
+/* Sitzungen der Weboberflaeche (F46), nur Server-Thread */
+static struct wf_sess sess;
+static int cur_sess = -1; /* Sitzung der laufenden Anfrage, -1 = Digest */
+#define COOKIE_ATTR "; Path=/; HttpOnly; SameSite=Strict"
+/* Max-Age: der Cookie uebersteht das Schliessen des Browsers; ob er gilt, entscheidet
+ * allein die Sitzungstabelle (24 h ohne Anfrage, Neustart, Abmelden) */
+static char set_cookie[sizeof(WF_SESS_COOKIE) + 2 * WF_SESS_TOKEN + sizeof(COOKIE_ATTR) + 24];
+static struct http_header hdr_cookie = {.name = "Set-Cookie", .value = set_cookie};
 /* Ereignisprotokoll (SOLL-ERR-11), Server- und WebSocket-Thread; uebersteht Neustarts
  * im Backup-SRAM (SOLL-ERR-12) */
 static struct wf_alog alog HW_RETAINED;
@@ -124,9 +139,16 @@ struct web_file {
 typedef void (*res_fn_t)(struct http_client_ctx *client, struct res *r,
 			 struct http_response_ctx *rsp);
 
+enum res_kind {
+	RES_AUTH = 0, /* Digest oder Sitzungscookie */
+	RES_OPEN,     /* ohne Anmeldung: Dateien der Oberflaeche */
+	RES_LOGIN,    /* GET frei (Challenge), POST nur mit Digest */
+};
+
 struct res {
 	res_fn_t fn;
-	bool allow_factory;  /* auch im Werkszugang (nur /credentials) */
+	bool allow_factory;  /* auch im Werkszugang (/credentials, /login) */
+	enum res_kind kind;
 	/* Zustand der laufenden Anfrage */
 	bool decided;
 	bool responded;
@@ -178,36 +200,75 @@ static void respond_error(struct http_response_ctx *rsp, enum http_status status
 	respond_json(rsp, status, &b);
 }
 
+static void respond_blocked(struct http_response_ctx *rsp, int64_t wait_ms)
+{
+	snprintf(retry_after, sizeof(retry_after), "%u", (unsigned int)(wait_ms / 1000 + 1));
+	rsp->headers = &hdr_retry;
+	rsp->header_count = 1;
+	respond_error(rsp, HTTP_429_TOO_MANY_REQUESTS, "zu viele Fehlversuche, später erneut versuchen");
+}
+
 static bool gate(struct http_client_ctx *client, struct res *r,
 		 const struct http_request_ctx *req, struct http_response_ctx *rsp)
 {
 	const char *method = http_method_str(client->method);
+	uint32_t addr = peer_addr(client->fd);
 	int64_t wait_ms;
-	enum wf_auth a = checked_auth(peer_addr(client->fd), find_header(req, "Authorization"),
-				      method, (const char *)client->url_buffer, &wait_ms);
+
+	cur_sess = -1;
+	if (r->kind == RES_OPEN || (r->kind == RES_LOGIN && client->method == HTTP_GET)) {
+		return true;
+	}
+	/* Sitzungscookie der Oberflaeche (nicht fuer /login selbst); gesperrte Absender
+	 * bleiben gesperrt wie mit richtigem Passwort */
+	if (r->kind == RES_AUTH) {
+		int s = wf_sess_check(&sess, find_header(req, "Cookie"), k_uptime_get());
+
+		if (s >= 0) {
+			wait_ms = wf_rl_blocked(&rl, addr, k_uptime_get());
+			if (wait_ms > 0) {
+				respond_blocked(rsp, wait_ms);
+				return false;
+			}
+			const char *csrf = find_header(req, "X-Wallfree");
+
+			if (client->method != HTTP_GET && (csrf == NULL || strcmp(csrf, "1") != 0)) {
+				respond_error(rsp, HTTP_403_FORBIDDEN, "Kopfzeile X-Wallfree fehlt");
+				return false;
+			}
+			if (auth_must_change() && !r->allow_factory) {
+				respond_error(rsp, HTTP_403_FORBIDDEN,
+					      "Werkszugang: zuerst Zugangsdaten ändern (POST /credentials)");
+				return false;
+			}
+			cur_sess = s;
+			return true;
+		}
+	}
+	enum wf_auth a = checked_auth(addr, find_header(req, "Authorization"), method,
+				      (const char *)client->url_buffer, &wait_ms);
 
 	if (wait_ms > 0) {
-		snprintf(retry_after, sizeof(retry_after), "%u", (unsigned int)(wait_ms / 1000 + 1));
-		rsp->headers = &hdr_retry;
-		rsp->header_count = 1;
-		respond_error(rsp, HTTP_429_TOO_MANY_REQUESTS,
-			      "zu viele Fehlversuche, später erneut versuchen");
+		respond_blocked(rsp, wait_ms);
 		return false;
 	}
 
 	if (req->headers_status == HTTP_HEADER_STATUS_DROPPED && a != WF_AUTH_OK) {
-		LOG_WRN("Authorization-Kopfzeile zu lang");
+		LOG_WRN("Kopfzeile zu lang (Authorization oder Cookie)");
 	}
 	if (a != WF_AUTH_OK) {
 		if (auth_challenge(a == WF_AUTH_STALE, challenge, sizeof(challenge)) < 0) {
 			respond_error(rsp, HTTP_500_INTERNAL_SERVER_ERROR, "Challenge");
 			return false;
 		}
-		if (wf_digest_want_challenge(a, find_header(req, "Sec-Fetch-Mode"))) {
+		/* /login fragt nur die Seite selbst an: nie den Dialog des Browsers ausloesen */
+		if (r->kind == RES_AUTH &&
+		    wf_digest_want_challenge(a, find_header(req, "Sec-Fetch-Mode"))) {
 			rsp->headers = &hdr_auth;
 			rsp->header_count = 1;
 		}
-		respond_error(rsp, HTTP_401_UNAUTHORIZED, "Anmeldung erforderlich");
+		respond_error(rsp, HTTP_401_UNAUTHORIZED,
+			      a == WF_AUTH_STALE ? "Anmeldung veraltet" : "Anmeldung erforderlich");
 		return false;
 	}
 	if (auth_must_change() && !r->allow_factory) {
@@ -329,11 +390,11 @@ static void web_file(struct http_client_ctx *client, struct res *r, struct http_
 	rsp->final_chunk = true;
 }
 
-/* hinter derselben Anmeldung; auch im Werkszugang (Passwortaenderung) */
+/* ohne Anmeldung (SOLL-API-40): enthalten keine Geraetedaten */
 #define WEB_RESOURCE(_id, _path, _data, _type)                                                     \
 	static const struct web_file _id##_file = {.data = _data, .len = sizeof(_data)};           \
 	static char _id##_body[1];                                                                 \
-	static struct res _id##_res = {.fn = web_file, .allow_factory = true,                      \
+	static struct res _id##_res = {.fn = web_file, .allow_factory = true, .kind = RES_OPEN,    \
 				       .body = _id##_body, .body_size = 1, .file = &_id##_file};  \
 	static struct http_resource_detail_dynamic _id##_detail = {                                \
 		.common = {.type = HTTP_RESOURCE_TYPE_DYNAMIC,                                     \
@@ -656,6 +717,9 @@ static void credentials(struct http_client_ctx *client, struct res *r,
 			respond_error(rsp, HTTP_400_BAD_REQUEST, err);
 			return;
 		}
+		/* F46: geaenderte Zugangsdaten beenden alle Sitzungen (die Oberflaeche meldet
+		 * sich mit den neuen Daten gleich wieder an) */
+		wf_sess_clear(&sess);
 	}
 	wf_jb_init(&b, out, sizeof(out));
 	wf_jb_raw(&b, "{");
@@ -668,6 +732,77 @@ static void credentials(struct http_client_ctx *client, struct res *r,
 }
 
 JSON_RESOURCE(credentials_r, "/credentials", BIT(HTTP_GET) | BIT(HTTP_POST), credentials, true, 256);
+
+/* ------------------------------------------------ /login, /logout (F46, SOLL-API-41/45) */
+
+static void login(struct http_client_ctx *client, struct res *r, struct http_response_ctx *rsp)
+{
+	ARG_UNUSED(r);
+	struct wf_jbuf b;
+
+	wf_jb_init(&b, out, sizeof(out));
+	if (client->method == HTTP_GET) {
+		/* Challenge im Koerper statt in WWW-Authenticate: kein Dialog des Browsers */
+		if (auth_challenge(false, challenge, sizeof(challenge)) < 0) {
+			respond_error(rsp, HTTP_500_INTERNAL_SERVER_ERROR, "Challenge");
+			return;
+		}
+		wf_jb_raw(&b, "{");
+		wf_jb_key(&b, "challenge", true);
+		wf_jb_str(&b, challenge);
+		wf_jb_raw(&b, "}");
+		respond_json(rsp, HTTP_200_OK, &b);
+		return;
+	}
+	/* POST: gate() hat die Digest-Anmeldung geprueft */
+	uint8_t tok[WF_SESS_TOKEN];
+	char hex[2 * WF_SESS_TOKEN + 1];
+
+	if (sys_csrand_get(tok, sizeof(tok)) != 0) {
+		respond_error(rsp, HTTP_500_INTERNAL_SERVER_ERROR, "Zufallsgenerator");
+		return;
+	}
+	wf_sess_create(&sess, tok, k_uptime_get(), hex);
+	memset(tok, 0, sizeof(tok));
+	snprintf(set_cookie, sizeof(set_cookie), WF_SESS_COOKIE "=%s; Max-Age=31536000" COOKIE_ATTR,
+		 hex);
+	rsp->headers = &hdr_cookie;
+	rsp->header_count = 1;
+	wf_jb_raw(&b, "{");
+	wf_jb_key(&b, "must_change", true);
+	wf_jb_raw(&b, auth_must_change() ? "true" : "false");
+	wf_jb_key(&b, "user", false);
+	wf_jb_str(&b, auth_user());
+	wf_jb_raw(&b, "}");
+	respond_json(rsp, HTTP_200_OK, &b);
+}
+
+static void logout(struct http_client_ctx *client, struct res *r, struct http_response_ctx *rsp)
+{
+	ARG_UNUSED(client);
+	ARG_UNUSED(r);
+	if (cur_sess >= 0) {
+		sess.s[cur_sess].used = false;
+	}
+	snprintf(set_cookie, sizeof(set_cookie), WF_SESS_COOKIE "=; Max-Age=0" COOKIE_ATTR);
+	rsp->headers = &hdr_cookie;
+	rsp->header_count = 1;
+	strcpy(out, "{}");
+	respond(rsp, HTTP_200_OK, 2);
+}
+
+static char login_r_body[256 + 1];
+static struct res login_r_res = {.fn = login, .allow_factory = true, .kind = RES_LOGIN,
+				 .body = login_r_body, .body_size = sizeof(login_r_body)};
+static struct http_resource_detail_dynamic login_r_detail = {
+	.common = {.type = HTTP_RESOURCE_TYPE_DYNAMIC,
+		   .bitmask_of_supported_http_methods = BIT(HTTP_GET) | BIT(HTTP_POST),
+		   .content_type = "application/json"},
+	.cb = dyn_cb,
+	.user_data = &login_r_res,
+};
+HTTP_RESOURCE_DEFINE(login_r, wallfree_http, "/login", &login_r_detail);
+JSON_RESOURCE(logout_r, "/logout", BIT(HTTP_POST), logout, true, 16);
 
 /* ------------------------------------------------ /system (10.1 net_*, Konsole) */
 
