@@ -9,7 +9,7 @@ Steuerung läuft). Sie belegen nichts über die reale Hardware (Pegel, Zeiten, I
 | --- | --- | --- |
 | PC-Tests (ztest) | Ladelogik, Parameterspeicher, API-Bausteine, Energiezähler, MQTT und Modbus TCP ohne Netz | 261 Tests in sechs Testprogrammen, alle bestanden; Abdeckung `lib/` zuletzt (vor dem Zähler) 96 % Zeilen, 88 % Verzweigungen (nicht abgedeckt sind vor allem Lesefehler des Flashs) |
 | Ende-zu-Ende | ganze Anwendung als `native_sim`-Programm gegen HTTP, Digest, WebSocket, Shell, Neustarts, simulierten Zähler, lokalen MQTT-Broker, Modbus-TCP-Client, nachgebildeten Sektor 3 | 82 Tests, alle bestanden (2026-12-13), ca. 600 s (T5Mqtt gelegentlich wegen eines Simulationsfehlers, Fallstricke) |
-| Browser-Durchlauf | Weboberfläche in headless Chrome gegen die Simulation | ohne Zähler 40 Prüfungen bestanden (2026-11-14); mit Zähler zuletzt 2026-10-21 bestanden, seit der Statusleiste nicht wiederholt |
+| Browser-Durchlauf | Weboberfläche in headless Chrome gegen die Simulation | ohne Zähler 42 Prüfungen bestanden (2026-12-18, mit Anmeldeseite); mit Zähler zuletzt 2026-10-21 bestanden, seit der Statusleiste nicht wiederholt |
 | Netz-Lasttest | `scripts/net-load.py` gegen die Simulation (nur Skriptprüfung) und das Testgerät | auf dem Testgerät bestanden ([Implementierung](implementierung.md#prüfungen-auf-der-steuerung)) |
 | MQTT im LAN | Simulation gegen Mosquitto 2.1.2 im Heimnetz (von Hand, 2026-10-21) | Zustände, Zählerwerte (etwa 1/s), Ereignisse, Befehl Ladestrom, `online` true/false |
 | evcc | evcc 0.317.2 mit Vorlage `tinkerforge-warp-ws` gegen die Simulation | Laden, Aus/Sofort, Abstecken, Neustart; mit Zähler Leistung, Zählerstand, Phasenströme und -spannungen |
