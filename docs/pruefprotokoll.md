@@ -315,3 +315,9 @@ einem Bootloader, der die Anwendung ab `0x08040000` erwartet.
    startet, die Oberfläche (`/`) und `GET /login` antworten ohne Anmeldung mit 200, `/login`
    ohne `WWW-Authenticate`, API-Ressourcen ohne Anmeldung 401 mit Challenge (Abfrage ohne
    `Sec-Fetch-Mode` wie evcc).
+8. **evcc über Modbus TCP (2026-12-18)**, Vorlage `wallbe` (`phoenix-ev-eth`), mit Fahrzeug:
+   evcc startete die Ladung nicht mehr. Modbus zeigte 528 = 16, Stromsperre (Bit 467) an:
+   evcc schrieb ganze Ampere, weil es die 0,1-A-Auflösung beim Anlegen des Laders nicht erkannt
+   hatte (Steuerung zu der Zeit nicht erreichbar). Nach Neustart der Steuerung (528 = 160) und
+   danach von evcc: Freigabe (Coil 400) an, Zustand C, erlaubter Strom 15,9 A (Register 300),
+   528 = 160 ([Fallstricke](implementierung.md#fallstricke)).

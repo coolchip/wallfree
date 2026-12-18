@@ -531,6 +531,11 @@ evcc oder MQTT sind dieselbe Vorgabe: Es gilt, wer zuletzt geschrieben hat. Bric
 Modbus-Verbindung ab, bleibt die zuletzt geschriebene Vorgabe stehen. Es sind höchstens
 zwei Verbindungen gleichzeitig möglich.
 
+Mit den evcc-Vorlagen `wallbe` bzw. Wallbe Eco 2.0 prüft evcc beim Start einmal, ob die
+Steuerung den Ladestrom in 0,1 A annimmt. Ist die Steuerung in diesem Moment nicht erreichbar,
+schreibt evcc danach ganze Ampere, die Steuerung liest z. B. 16 als 1,6 A und lädt nicht.
+Abhilfe: erst die Steuerung neu starten (System › Neu starten), danach evcc.
+
 ### 7.5 Zähler
 
 ![Einstellungen › Zähler](bilder/einstellungen-zaehler.png)
