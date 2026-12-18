@@ -311,3 +311,7 @@ einem Bootloader, der die Anwendung ab `0x08040000` erwartet.
 6. **Update auf `4528449` (2026-12-17)** mit der Korrektur für den SysTick des Bootloaders
    (siehe zweites Gerät), per SWD nur Sektor 4..6: startet, Einstellungen erhalten, Modbus TCP
    antwortet, keine Fehler.
+7. **Update auf `0.4-dev-d06bc09` (2026-12-18)** mit der Anmeldeseite (F46), per SWD nur Sektor 4..6:
+   startet, die Oberfläche (`/`) und `GET /login` antworten ohne Anmeldung mit 200, `/login`
+   ohne `WWW-Authenticate`, API-Ressourcen ohne Anmeldung 401 mit Challenge (Abfrage ohne
+   `Sec-Fetch-Mode` wie evcc).
