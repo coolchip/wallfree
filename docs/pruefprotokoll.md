@@ -323,5 +323,7 @@ einem Bootloader, der die Anwendung ab `0x08040000` erwartet.
    528 = 160 ([Fallstricke](implementierung.md#fallstricke)).
 9. **Update auf `0.4-dev-a74e17f` (2026-12-20)** mit F47, per SWD nur Sektor 4..6: startet,
    Einstellungen erhalten, keine Fehler, 528 = 160 nach dem Start. Modbus: 528 = 16 geschrieben
-   (Freigabe aus, nur gemerkt), zurückgelesen 160. Laden mit evcc im Ampere-Modus noch nicht
-   geprüft.
+   (Freigabe aus, nur gemerkt), zurückgelesen 160. evcc (Vorlage Wallbe Eco 2.0) bei gezogenem
+   Netzwerkkabel der Steuerung gestartet, also im Ampere-Modus, danach Kabel gesteckt und Laden
+   im Modus Schnell gestartet: Freigabe (Coil 400) an, Zustand C, keine Stromsperre, erlaubter
+   Strom 15,9 A (Register 300), 528 = 160, keine Fehler.
