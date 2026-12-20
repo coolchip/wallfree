@@ -327,3 +327,6 @@ einem Bootloader, der die Anwendung ab `0x08040000` erwartet.
    Netzwerkkabel der Steuerung gestartet, also im Ampere-Modus, danach Kabel gesteckt und Laden
    im Modus Schnell gestartet: Freigabe (Coil 400) an, Zustand C, keine Stromsperre, erlaubter
    Strom 15,9 A (Register 300), 528 = 160, keine Fehler.
+   Gegentest: evcc bei erreichbarer Steuerung neu gestartet (liest 528 = 160, also 0,1-A-Modus):
+   Laden läuft weiter, Werte wie zuvor. Welchen Modus evcc gewählt hat, ist an der Steuerung im
+   Modus Schnell nicht zu unterscheiden (beide schreiben 16 A als 160 bzw. 16).
