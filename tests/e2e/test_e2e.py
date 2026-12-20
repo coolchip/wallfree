@@ -1783,6 +1783,9 @@ class T10Modbus(SimCase):
             self.wait_stat("duty", "166", 3)
             self.assertEqual(self.sim.get_json("/evse/external_current", self.auth)["current"],
                              10000, "derselbe Slot wie WARP")
+            mb.write(528, 13)  # F47: evcc im Ampere-Modus
+            self.wait_stat("duty", "216", 3)
+            self.assertEqual(mb.regs(528), [130], "in 0,1 A abgelegt")
             mb.coil(400, False)
             self.wait_stat("duty", "1000", 3)
             self.assertFalse(mb.bit(400))

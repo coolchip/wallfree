@@ -30,7 +30,9 @@ genaue Festlegung jedes Punkts steht in der [Soll-Spezifikation](soll-spezifikat
   Modbus keine Anmeldung kennt. Jede Unit-ID wird beantwortet. Steckt ein Fahrzeug in Zustand C,
   ohne dass Strom erlaubt ist, meldet Register 100 `B` statt `C` (wie die WARP-Schnittstelle;
   sonst schaltet evcc das Laden in einer Schleife ein und aus). Felder für OCPP, RFID und den
-  Summer lesen 0. Ab Werk gilt der Zugang `admin` / `wallfree`, der beim ersten Aufruf geändert
+  Summer lesen 0. Register 528 (Ladestrom) nimmt neben 0,1 A auch ganze Ampere an: 6..59 gilt
+  als Ampere statt als Sperre und wird in 0,1 A zurückgelesen. So lädt evcc mit der Vorlage
+  Wallbe Eco 2.0 auch dann, wenn es beim Start die Auflösung nicht erkennen konnte. Ab Werk gilt der Zugang `admin` / `wallfree`, der beim ersten Aufruf geändert
   werden muss.
 - **Nicht enthalten:** RFID (als spätere Erweiterung vorgemerkt), OCPP, Mobilfunk, Lastmanagement mehrerer Ladestationen (das kann
   evcc).

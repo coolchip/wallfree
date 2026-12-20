@@ -5,7 +5,7 @@
 #include <wallfree/evse/param.h>
 
 #define SETPOINT_MAX 800 /* 80 A in 0,1 A */
-#define SETPOINT_MIN 60  /* darunter Sperre wie im Original */
+#define SETPOINT_MIN 60  /* 6 A; 6..59 sind ganze Ampere (F47) */
 
 /* ------------------------------------------------------------ Hilfen */
 
@@ -393,7 +393,15 @@ static int write_reg(struct wf_mb_state *s, struct evse *e, evse_ms_t now,
 
 		return p != NULL ? set_param(e, now, info, p, v) : WF_MB_EX_ADDRESS;
 	}
-	/* wie Original: ueber dem Hoechstwert saettigen, unter 6 A Sperre */
+	/*
+	 * Ueber dem Hoechstwert saettigen, 1..5 Sperre (unter 6 A). F47: 6..59 sind
+	 * ganze Ampere (evcc-Vorlage wallbe, wenn es die 0,1-A-Aufloesung beim Start
+	 * nicht erkannt hat) und werden in 0,1 A abgelegt, damit evcc sie beim
+	 * naechsten Start wieder erkennt.
+	 */
+	if (v >= 6 && v < SETPOINT_MIN) {
+		v *= 10;
+	}
 	s->setpoint = v > SETPOINT_MAX ? SETPOINT_MAX : v;
 	return param_ex(apply(s, e, now));
 }

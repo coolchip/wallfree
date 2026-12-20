@@ -189,12 +189,36 @@ ZTEST(api_modbus, test_evcc_flow)
 	zassert_ok(wreg(528, 1000));
 	zassert_equal(ev.rt.external_ma, 80000, "saettigt bei 80 A");
 	zassert_equal(rd(3, 528), 800);
-	zassert_ok(wreg(528, 50));
-	zassert_equal(ev.rt.external_ma, 0, "unter 6 A: Sperre wie Original");
+	zassert_ok(wreg(528, 5));
+	zassert_equal(ev.rt.external_ma, 0, "unter 6 A: Sperre");
 	zassert_true(bit(1, 400), "Freigabe bleibt");
+	zassert_equal(rd(3, 528), 5);
 	zassert_ok(wreg(528, 0));
 	zassert_ok(wreg(528, 60));
 	zassert_equal(ev.rt.external_ma, 6000, "wieder frei mit 6 A");
+}
+
+/* F47: evcc im Ampere-Modus (Erkennung beim Start gescheitert) */
+ZTEST(api_modbus, test_whole_amperes)
+{
+	zassert_ok(wreg(528, 16));
+	zassert_equal(ev.rt.external_ma, 16000, "16 = 16 A");
+	zassert_equal(rd(3, 528), 160, "in 0,1 A abgelegt: evcc erkennt beim Start 0,1 A");
+	zassert_ok(wreg(528, 6));
+	zassert_equal(ev.rt.external_ma, 6000, "Untergrenze 6 A");
+	zassert_ok(wreg(528, 59));
+	zassert_equal(ev.rt.external_ma, 59000);
+	zassert_equal(rd(3, 528), 590);
+	zassert_ok(wreg(528, 60));
+	zassert_equal(ev.rt.external_ma, 6000, "ab 60 wieder 0,1 A");
+	zassert_ok(wreg(528, 1));
+	zassert_equal(ev.rt.external_ma, 0, "1..5 sperrt");
+	zassert_ok(coil(400, false));
+	zassert_ok(wreg(528, 32));
+	zassert_equal(ev.rt.external_ma, 0, "ohne Freigabe nur gemerkt");
+	zassert_equal(rd(3, 528), 320);
+	zassert_ok(coil(400, true));
+	zassert_equal(ev.rt.external_ma, 32000);
 }
 
 /* F41: Modbus und HTTP schreiben denselben Slot, der letzte gewinnt */
