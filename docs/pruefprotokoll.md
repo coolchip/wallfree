@@ -321,3 +321,7 @@ einem Bootloader, der die Anwendung ab `0x08040000` erwartet.
    hatte (Steuerung zu der Zeit nicht erreichbar). Nach Neustart der Steuerung (528 = 160) und
    danach von evcc: Freigabe (Coil 400) an, Zustand C, erlaubter Strom 15,9 A (Register 300),
    528 = 160 ([Fallstricke](implementierung.md#fallstricke)).
+9. **Update auf `0.4-dev-a74e17f` (2026-12-20)** mit F47, per SWD nur Sektor 4..6: startet,
+   Einstellungen erhalten, keine Fehler, 528 = 160 nach dem Start. Modbus: 528 = 16 geschrieben
+   (Freigabe aus, nur gemerkt), zurückgelesen 160. Laden mit evcc im Ampere-Modus noch nicht
+   geprüft.
